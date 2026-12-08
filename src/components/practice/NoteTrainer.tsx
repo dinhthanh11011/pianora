@@ -14,7 +14,8 @@ import { pointerHandlers, usePianoInput } from "@/hooks/usePianoInput";
 import { useInputStore } from "@/stores/input";
 import { useProgress } from "@/stores/progress";
 import { StaffView } from "@/components/notation/StaffView";
-import { Keyboard88, type KeyState } from "@/components/piano/Keyboard88";
+import { NoteMap } from "@/components/notation/NoteMap";
+import type { KeyState } from "@/components/piano/Keyboard88";
 import { keyLayout } from "@/components/piano/keyLayout";
 import { useFlashes, useInputHandler } from "@/components/lesson/useDrill";
 
@@ -26,8 +27,8 @@ const STORE_KEY = "pianora-note-trainer";
 const CUSTOM = "custom";
 const refId = (id: string) => `notes-${id}`;
 
-interface Prefs { level: string; custom: [number, number]; count: number; exact: boolean }
-const DEFAULT_PREFS: Prefs = { level: "", custom: [48, 72], count: MIN_ROUND, exact: false };
+interface Prefs { level: string; custom: [number, number]; count: number; exact: boolean; map: boolean }
+const DEFAULT_PREFS: Prefs = { level: "", custom: [48, 72], count: MIN_ROUND, exact: false, map: true };
 
 /** Settings survive reloads; bad or missing data falls back to defaults ("" = recommended level). */
 function loadPrefs(): Prefs {
@@ -39,6 +40,7 @@ function loadPrefs(): Prefs {
       custom: customRange(Number(p.custom?.[0]), Number(p.custom?.[1])),
       count: (COUNTS as readonly number[]).includes(p.count) ? p.count : MIN_ROUND,
       exact: p.exact === true,
+      map: p.map !== false,
     };
   } catch {
     return DEFAULT_PREFS;
@@ -71,7 +73,7 @@ export function NoteTrainer() {
   const recommended = nextLevel(best);
 
   const [prefs, setPrefs] = useState(loadPrefs);
-  const { count, exact } = prefs;
+  const { count, exact, map } = prefs;
   const update = (p: Partial<Prefs>) => setPrefs((x) => ({ ...x, ...p }));
   useEffect(() => localStorage.setItem(STORE_KEY, JSON.stringify(prefs)), [prefs]);
   const [picking, setPicking] = useState(false);
@@ -303,6 +305,10 @@ export function NoteTrainer() {
           <input type="checkbox" checked={exact} onChange={(e) => update({ exact: e.target.checked })} className="size-5 accent-[var(--primary)]" />
           {t("exact")}
         </label>
+        <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm">
+          <input type="checkbox" checked={map} onChange={(e) => update({ map: e.target.checked })} className="size-5 accent-[var(--primary)]" />
+          {t("showMap")}
+        </label>
       </div>
       <p className="text-sm text-muted">{t(exact ? "helpExact" : "help")}</p>
 
@@ -338,9 +344,12 @@ export function NoteTrainer() {
         </div>
       )}
 
-      <div className="overflow-x-auto rounded-xl border border-border bg-surface-2 p-2">
+      <div className="overflow-x-auto">
         <div className="mx-auto" style={{ minWidth: Math.min(900, whites * 26), maxWidth: whites * 48 }}>
-          <Keyboard88 from={from} to={to} labels="c" titles={false} states={states} {...pointerHandlers} ariaLabel={tl("keyboardLabel")} />
+          <NoteMap
+            from={from} to={to} all={map} states={states} labels={map ? "white" : "c"} titles={false}
+            {...pointerHandlers} ariaLabel={tl("keyboardLabel")} staffLabel={t("mapLabel")}
+          />
         </div>
       </div>
     </article>

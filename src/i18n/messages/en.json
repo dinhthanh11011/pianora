@@ -160,7 +160,9 @@
       "passed": "Level passed! Ready for the next one.",
       "notPassed": "You need 80% to pass — try again.",
       "tooShort": "Rounds under {n} questions earn no stars.",
-      "nextLevel": "Next level"
+      "nextLevel": "Next level",
+      "showMap": "Show note map",
+      "mapLabel": "Map of note positions on the staff, aligned with the keys"
     }
   },
   "tools": {

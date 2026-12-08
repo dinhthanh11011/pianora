@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { isBlackKey, layoutMeasures, midiToName, parseNote, vexKey, type Score } from "@/lib/music-core";
+import { diatonicStep, isBlackKey, layoutMeasures, vexKey, type Score } from "@/lib/music-core";
 
 /** Per-note feedback, keyed by score note index. */
 export type NoteStatus = "perfect" | "good" | "early" | "late" | "miss";
@@ -30,25 +30,21 @@ const BASS_DY = 100;
 const LEFT = 22; // room for the brace
 const STEP_PX = 5; // one diatonic step on the staff
 
-/** Diatonic step index (C0 = 0) for ledger-line headroom. */
-const step = (midi: number) => {
-  const n = parseNote(midiToName(midi));
-  return n.octave * 7 + "CDEFGAB".indexOf(n.letter);
-};
 
 /** Extra px above the treble / below the bass staff for far ledger-line notes (above G6, below E2). */
 function ledgerPad(score: Score): [number, number] {
   let top = 0, bottom = 0;
   for (const n of score.notes) {
-    if (n.hand === "R") top = Math.max(top, (step(n.midi) - step(91)) * STEP_PX + 10);
-    else bottom = Math.max(bottom, (step(40) - step(n.midi)) * STEP_PX + 10);
+    if (n.hand === "R") top = Math.max(top, (diatonicStep(n.midi) - diatonicStep(91)) * STEP_PX + 10);
+    else bottom = Math.max(bottom, (diatonicStep(40) - diatonicStep(n.midi)) * STEP_PX + 10);
   }
   return [top, bottom];
 }
 
 type VF = typeof import("vexflow/bravura");
 let vexflow: Promise<VF> | null = null;
-const loadVexFlow = () =>
+/** Lazy VexFlow + Bravura font (also used by NoteMap for clef glyphs). */
+export const loadVexFlow = () =>
   (vexflow ??= import("vexflow/bravura").then(async (m) => {
     await document.fonts.load("30px Bravura").catch(() => undefined);
     return m;

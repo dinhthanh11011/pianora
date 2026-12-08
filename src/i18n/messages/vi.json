@@ -160,7 +160,9 @@
       "passed": "Qua cấp! Sẵn sàng cho cấp tiếp theo.",
       "notPassed": "Cần đạt 80% để qua cấp — thử lại nhé.",
       "tooShort": "Lượt dưới {n} câu không tính sao.",
-      "nextLevel": "Cấp tiếp theo"
+      "nextLevel": "Cấp tiếp theo",
+      "showMap": "Hiện bản đồ nốt",
+      "mapLabel": "Bản đồ vị trí nốt trên khuông nhạc, thẳng hàng với phím đàn"
     }
   },
   "tools": {
