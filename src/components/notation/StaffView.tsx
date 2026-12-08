@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { isBlackKey, layoutMeasures, vexKey, type Score } from "@/lib/music-core";
+import { isBlackKey, layoutMeasures, midiToName, parseNote, vexKey, type Score } from "@/lib/music-core";
 
 /** Per-note feedback, keyed by score note index. */
 export type NoteStatus = "perfect" | "good" | "early" | "late" | "miss";
@@ -28,6 +28,23 @@ const HEAD_W = 80; // clef + time signature on the first bar of a row
 const ROW_H = 230;
 const BASS_DY = 100;
 const LEFT = 22; // room for the brace
+const STEP_PX = 5; // one diatonic step on the staff
+
+/** Diatonic step index (C0 = 0) for ledger-line headroom. */
+const step = (midi: number) => {
+  const n = parseNote(midiToName(midi));
+  return n.octave * 7 + "CDEFGAB".indexOf(n.letter);
+};
+
+/** Extra px above the treble / below the bass staff for far ledger-line notes (above G6, below E2). */
+function ledgerPad(score: Score): [number, number] {
+  let top = 0, bottom = 0;
+  for (const n of score.notes) {
+    if (n.hand === "R") top = Math.max(top, (step(n.midi) - step(91)) * STEP_PX + 10);
+    else bottom = Math.max(bottom, (step(40) - step(n.midi)) * STEP_PX + 10);
+  }
+  return [top, bottom];
+}
 
 type VF = typeof import("vexflow/bravura");
 let vexflow: Promise<VF> | null = null;
@@ -42,6 +59,8 @@ export function StaffView({ score, statuses = {}, cursor = [], ariaLabel, classN
   const host = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const measures = useMemo(() => layoutMeasures(score), [score]);
+  const [padTop, padBottom] = useMemo(() => ledgerPad(score), [score]);
+  const rowH = ROW_H + padTop + padBottom;
 
   useEffect(() => {
     const el = host.current;
@@ -69,7 +88,7 @@ export function StaffView({ score, statuses = {}, cursor = [], ariaLabel, classN
       const perRow = Math.max(1, Math.floor((lw - HEAD_W - LEFT - 6) / MEASURE_W));
       const rows = Math.ceil(measures.length / perRow);
       const renderer = new Renderer(el, Renderer.Backends.SVG);
-      renderer.resize(width, (rows * ROW_H - 30) * scale);
+      renderer.resize(width, (rows * rowH - 30) * scale);
       const ctx = renderer.getContext();
       ctx.scale(scale, scale);
       ctx.setFillStyle("var(--foreground)");
@@ -86,7 +105,7 @@ export function StaffView({ score, statuses = {}, cursor = [], ariaLabel, classN
         const mw = (lw - HEAD_W - LEFT - 6) / rowCount;
         const x = col === 0 ? LEFT : LEFT + HEAD_W + col * mw;
         const w = col === 0 ? HEAD_W + mw : mw;
-        const y = row * ROW_H;
+        const y = row * rowH + padTop;
         const treble = new Stave(x, y, w);
         const bass = new Stave(x, y + BASS_DY, w);
         if (col === 0) {
@@ -174,7 +193,7 @@ export function StaffView({ score, statuses = {}, cursor = [], ariaLabel, classN
         svg.insertBefore(r, svg.firstChild);
         const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
         const box = el.getBoundingClientRect();
-        if (c.y * scale + box.top < 0 || (c.y + ROW_H) * scale + box.top > window.innerHeight)
+        if (c.y * scale + box.top < 0 || (c.y + rowH) * scale + box.top > window.innerHeight)
           r.scrollIntoView({ block: "nearest", behavior: reduce ? "auto" : "smooth" });
       }
     });
@@ -183,7 +202,7 @@ export function StaffView({ score, statuses = {}, cursor = [], ariaLabel, classN
     };
     // statusKey/cursorKey stand in for the object/array identities.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [measures, width, statusKey, cursorKey, score.timeSignature, ariaLabel]);
+  }, [measures, width, statusKey, cursorKey, score.timeSignature, ariaLabel, padTop, rowH]);
 
   return <div ref={host} className={className} style={{ minHeight: ROW_H - 30 }} />;
 }
