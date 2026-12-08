@@ -8,3 +8,4 @@ export * from "./score";
 export * from "./scoring";
 export * from "./notation";
 export * from "./drills";
+export * from "./noteTrainer";

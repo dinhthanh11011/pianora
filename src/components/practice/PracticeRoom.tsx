@@ -5,9 +5,11 @@ import { useTranslations } from "next-intl";
 import clsx from "clsx";
 import { LivePiano } from "@/components/piano/LivePiano";
 import { rehydrateProgress, useProgress } from "@/stores/progress";
+import { NoteTrainer } from "./NoteTrainer";
 import { PracticePlayer } from "./PracticePlayer";
 
-const TABS = ["pieces", "free"] as const;
+const TABS = ["pieces", "notes", "free"] as const;
+const TAB_LABEL = { pieces: "tabPieces", notes: "tabNotes", free: "tabFree" } as const;
 
 /** Tabs mount one input consumer at a time (both wire the piano input bus). */
 export function PracticeRoom() {
@@ -32,7 +34,7 @@ export function PracticeRoom() {
               tab === k ? "bg-primary text-on-primary" : "hover:bg-surface-2",
             )}
           >
-            {t(k === "pieces" ? "tabPieces" : "tabFree")}
+            {t(TAB_LABEL[k])}
           </button>
         ))}
       </div>
@@ -46,7 +48,7 @@ export function PracticeRoom() {
               })
             }
           />
-        ) : <LivePiano />}
+        ) : tab === "notes" ? <NoteTrainer /> : <LivePiano />}
       </div>
     </>
   );

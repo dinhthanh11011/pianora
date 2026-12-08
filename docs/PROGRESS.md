@@ -53,6 +53,7 @@ Legend: `[x]` done · `[~]` in progress · `[ ]` todo
 
 ### P6 — Expansion
 - [ ] P6.1 Content L4–L5 · [ ] P6.2 L6–L7 · [ ] P6.3 L8–L10
+- [x] P6.0 Note-reading trainer (Practice → "Đọc nốt" tab): 15 levels Cơ bản/Trung cấp/Nâng cao + custom range + 20/50/∞ rounds
 - [ ] P6.4 Ear training · [ ] P6.5 Sight-reading generator · [ ] P6.6 Song library (public domain)
 - [ ] P6.7 PWA (manifest, service worker, sample caching) · [ ] P6.8 UX polish vs MASTER checklist, Lighthouse
 
@@ -76,6 +77,8 @@ Legend: `[x]` done · `[~]` in progress · `[ ]` todo
 - 2026-10-11 S2: P3 done — `notation.ts` (measures/rests/ties → VexFlow tokens), `StaffView` (VexFlow lazy, grand staff, cursor, status colors, scales down <640px), `FallingNotes` canvas (shared `keyLayout` with Keyboard88), `usePracticeSession` (Wait/Play-along/Performance, count-in via audio-clock `scheduleClicks`, A–B loop, tempo 40–120%, hand split auto-plays other hand), `ResultPanel` (stars, histogram, rushing/dragging, weak-note heatmap via Keyboard88 `tints`). 3 demo pieces in `src/content/scores`. Practice page = tabs (pieces / free play). 21 tests, build + lint clean; verified in Chrome (wait + play-along scored as scripted, light/dark, 375px).
 - 2026-10-11 S3: P4 done — zod curriculum schema (Level→Unit→Lesson→Step: theory/quiz/findNote/readNote/rhythm/play), content L0–L3 (29 lessons, checkpoints per level), LessonPlayer (`/lesson/[id]`, gated steps, stars/XP), drills (find key incl. all-octaves timed, staff reading, rhythm tapping via TimingMatcher), PathView with lock/unlock. `music-core/drills.ts` + curriculum tests, vitest alias config. 30 tests, build + lint clean; verified in Chrome.
 - 2026-10-11 S4: P5 done — `lib/storage` (types, Dexie `IndexedDbProgressRepository`, memory repo fallback, zod backup v1, legacy `pianora-progress` migration), `lib/gamification` (dates, streak+freeze, XP/player level, daily goal, SM-2 SRS + decks, badges, pure `applyEvent` reducer), store `stores/progress.ts` (`record(event)` → repo). UI: Dashboard on home, `/review` (notes by letter/key, chords held together), Profile stats (tiles, minutes bar + score line charts with table view, goal picker, badges grid, export/import JSON), BadgeToast in shell. 43 tests, build + lint clean; verified in headless Chrome (migration, review, lesson, import, light/dark, 375px).
+- 2026-12-08 S5: P6.0 — `NoteTrainer` tab in Practice: endless, adaptive staff note reading (treble A3–C6 / bass C2–E4 / grand / all 88 naturals), answer by name or key (optional exact octave), reveal + sound on miss, summary w/ weak notes, logged as a practice event. `music-core/noteTrainer.ts` + tests; StaffView pads far ledger lines. 48 tests, build + lint clean, verified in browser (C8/A0).
+- 2026-12-08 S5: P6.0b — note trainer level path (`NOTE_LEVELS`, landmark order: middle C → lines/spaces per clef → both clefs → ledger lines → outer octaves), pass = 2★ (≥80%) in a ≥20-question round, best stars derived from practice attempts `notes-<levelId>`; custom from/to range; prefs in localStorage `pianora-note-trainer`. 52 tests, build + lint clean, pass→next-level flow verified in browser.
 
 ## Key files map (for fast resume)
 - Input pipeline: `src/lib/midi/bus.ts` → `src/hooks/usePianoInput.ts` (sound + store) · sources: `webmidi.ts`, `computerKeyboard.ts`, `pointerHandlers`
