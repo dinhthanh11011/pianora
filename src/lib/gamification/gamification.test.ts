@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { LESSONS } from "@/content/curriculum";
 import { MemoryProgressRepository } from "@/lib/storage/memory";
-import { parseBackup, toBackupJson } from "@/lib/storage/backup";
+import { parseBackup, parseBackupFile, toBackupJson } from "@/lib/storage/backup";
 import { migrateLegacy } from "@/lib/storage/legacy";
 import { addDays, dayKey, daysBetween, lastDays } from "./dates";
 import { applyEvent, emptySnapshot, MAX_EVENT_MS } from "./events";
@@ -127,6 +127,12 @@ describe("storage", () => {
     const loaded = await repo.load();
     expect(loaded).toEqual(r.snapshot);
     expect(parseBackup(toBackupJson(loaded))).toEqual(loaded);
+    const piece = {
+      id: "import-1", title: "T", fileName: "t.mxl", addedAt: 1,
+      score: { id: "import-1", bpm: 90, timeSignature: [3, 4] as [number, number], keySignature: -2, notes: [{ midi: 70, start: 0, duration: 1, hand: "R" as const, step: "B" as const, alter: -1 }] },
+    };
+    expect(parseBackupFile(toBackupJson(loaded, 0, [piece])).pieces).toEqual([piece]);
+    expect(() => parseBackupFile(toBackupJson(loaded, 0, [{ ...piece, score: { ...piece.score, notes: [] } }]))).toThrow();
     expect(() => parseBackup(JSON.stringify({ app: "other", version: 1, data: {} }))).toThrow();
   });
 

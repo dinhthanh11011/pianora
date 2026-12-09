@@ -176,14 +176,15 @@
       "pdfStep1": "Mở PDF bằng MuseScore 4 (File → Nhập PDF) hoặc Audiveris (miễn phí) để nhận dạng bản nhạc.",
       "pdfStep2": "Kiểm tra và sửa các nốt bị nhận sai.",
       "pdfStep3": "Xuất ra MusicXML (File → Xuất → MusicXML) rồi nhập file đó vào đây.",
-      "pdfNote": "Nhịp được làm tròn đến nốt móc kép; dấu lặp lại và thay đổi tempo chưa được hỗ trợ.",
+      "pdfNote": "Dấu lặp, volta, D.C./D.S. được phát đúng thứ tự. Thay đổi nhịp độ/số chỉ nhịp giữa bài lấy theo giá trị đầu tiên.",
       "errors": {
         "pdf": "PDF chưa đọc trực tiếp được — hãy chuyển sang MusicXML trước (xem hướng dẫn bên dưới).",
         "unsupported": "Định dạng file này chưa được hỗ trợ.",
         "invalid": "Không đọc được file — file có thể bị hỏng hoặc không phải MusicXML/MIDI.",
         "empty": "File không có nốt nào chơi được trên piano.",
         "storage": "Không lưu được bản nhạc trên thiết bị này."
-      }
+      },
+      "dropHint": "hoặc kéo thả file vào đây"
     }
   },
   "tools": {

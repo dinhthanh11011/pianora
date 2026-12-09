@@ -8,7 +8,8 @@ import { BADGES } from "@/lib/gamification/badges";
 import { dayKey, lastDays } from "@/lib/gamification/dates";
 import { GOAL_PRESETS, type DailyGoal } from "@/lib/gamification/goal";
 import { playerLevel } from "@/lib/gamification/xp";
-import { parseBackup, toBackupJson } from "@/lib/storage/backup";
+import { parseBackupFile, toBackupJson } from "@/lib/storage/backup";
+import { listImportedPieces, saveImportedPiece } from "@/lib/storage/pieceLibrary";
 import { rehydrateProgress, useProgress } from "@/stores/progress";
 import { BarChart, LineChart } from "./Charts";
 import { badgeIcon } from "./BadgeIcon";
@@ -50,8 +51,9 @@ export function StatsView() {
 
   const pickGoal = (g: DailyGoal) => setGoal(g);
 
-  const exportJson = () => {
-    const blob = new Blob([toBackupJson(snapshot)], { type: "application/json" });
+  const exportJson = async () => {
+    const pieces = await listImportedPieces().catch(() => []);
+    const blob = new Blob([toBackupJson(snapshot, Date.now(), pieces)], { type: "application/json" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
     a.download = `pianora-backup-${dayKey()}.json`;
@@ -62,9 +64,11 @@ export function StatsView() {
   const importJson = async (f: File | undefined) => {
     if (!f) return;
     try {
-      const data = parseBackup(await f.text());
+      const { snapshot: data, pieces } = parseBackupFile(await f.text());
       if (!window.confirm(t("importConfirm"))) return;
       await replaceAll(data);
+      // Sheets are merged by id, never deleted: they may have been imported after the backup.
+      for (const p of pieces) await saveImportedPiece(p);
       setNotice({ ok: true, text: t("importOk") });
     } catch {
       setNotice({ ok: false, text: t("importFail") });
@@ -147,7 +151,7 @@ export function StatsView() {
         <h2 id="data-h" className="text-xl font-bold">{t("data")}</h2>
         <p className="mt-1 max-w-prose text-muted">{t("dataHelp")}</p>
         <div className="mt-3 flex flex-wrap gap-2">
-          <button type="button" onClick={exportJson} className={btn} disabled={!hydrated}>
+          <button type="button" onClick={() => void exportJson()} className={btn} disabled={!hydrated}>
             <Download className="size-5" aria-hidden /> {t("export")}
           </button>
           <button type="button" onClick={() => file.current?.click()} className={btn} disabled={!hydrated}>

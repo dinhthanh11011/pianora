@@ -2,7 +2,7 @@
  * Standard MIDI File (format 0/1) → Score.
  * Hands: when exactly two note tracks (or, in format 0, two channels) exist, the higher one is the
  * right hand; otherwise notes split at middle C. Drums (channel 10) are skipped.
- * First tempo / time signature win; positions come from ticks, so tempo changes don't shift notes.
+ * First tempo / time / key signature win; positions come from ticks, so tempo changes don't shift notes.
  */
 import type { ScoreNote } from "@/lib/music-core/score";
 import { finalizeScore, ScoreImportError, type ImportedScore } from "./finalize";
@@ -63,6 +63,7 @@ export function parseMidi(bytes: Uint8Array, id: string): ImportedScore {
   let bpm: number | undefined;
   let timeSignature: [number, number] | undefined;
   let title: string | undefined;
+  let keySignature: number | undefined;
 
   for (let t = 0; t < trackCount && !r.done; t++) {
     const tag = r.str(4);
@@ -88,6 +89,7 @@ export function parseMidi(bytes: Uint8Array, id: string): ImportedScore {
         const at = r.pos;
         if (type === 0x51 && n === 3 && bpm === undefined) bpm = 60_000_000 / ((r.u8() << 16) | (r.u8() << 8) | r.u8());
         else if (type === 0x58 && n >= 2 && !timeSignature) timeSignature = [r.u8(), 2 ** r.u8()];
+        else if (type === 0x59 && n >= 1 && keySignature === undefined) keySignature = (r.u8() << 24) >> 24; // signed sf
         else if (type === 0x03 && t === 0 && !title) title = new TextDecoder().decode(r.b.subarray(at, at + n));
         r.pos = at + n;
         status = 0;
@@ -128,7 +130,7 @@ export function parseMidi(bytes: Uint8Array, id: string): ImportedScore {
     duration: (n.endTick - n.startTick) / division,
     hand: hands[i],
   }));
-  return finalizeScore(id, scoreNotes, { bpm, timeSignature, title });
+  return finalizeScore(id, scoreNotes, { bpm, timeSignature, keySignature, title });
 }
 
 function assignHands(notes: RawNote[]): ("L" | "R")[] {

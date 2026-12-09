@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { diatonicStep, isBlackKey, layoutMeasures, vexKey, type Score } from "@/lib/music-core";
+import { diatonicStep, keySignatureName, layoutMeasures, type Score } from "@/lib/music-core";
 
 /** Per-note feedback, keyed by score note index. */
 export type NoteStatus = "perfect" | "good" | "early" | "late" | "miss";
@@ -70,7 +70,13 @@ export function StaffView({ score, statuses = {}, cursor = [], ariaLabel, classN
 
   const cursorKey = cursor.join(",");
   const statusKey = JSON.stringify(statuses);
+  /** Filled by the engraving pass: notehead groups and x per score note index. */
+  const engraved = useRef<{ heads: Map<number, Element>; xs: Map<number, { x: number; y: number }>; scale: number } | null>(null);
+  const styled = useRef<Element[]>([]);
+  const [version, setVersion] = useState(0);
 
+  // Engrave only when the music or layout changes; cursor/status updates restyle the SVG in place,
+  // so long pieces don't re-engrave on every note.
   useEffect(() => {
     const el = host.current;
     if (!el || width < 200) return;
@@ -78,11 +84,13 @@ export function StaffView({ score, statuses = {}, cursor = [], ariaLabel, classN
 
     void loadVexFlow().then((VF) => {
       if (cancelled) return;
-      const { Renderer, Stave, StaveNote, StaveConnector, Voice, Formatter, Accidental, Dot, Beam, StaveTie, BarlineType } = VF;
+      const { Renderer, Stave, StaveNote, StaveConnector, Voice, Formatter, Accidental, Dot, Beam, StaveTie, Tuplet, BarlineType } = VF;
+      type Note = InstanceType<typeof StaveNote>;
       el.innerHTML = "";
+      styled.current = [];
       // Narrow screens: engrave on a wider logical canvas and scale down (≥2 bars per row).
       const scale = width < 640 ? Math.max(0.55, width / (HEAD_W + LEFT + 6 + 2 * MEASURE_W)) : 1;
-            const lw = width / scale;
+      const lw = width / scale;
       const perRow = Math.max(1, Math.floor((lw - HEAD_W - LEFT - 6) / MEASURE_W));
       const rows = Math.ceil(measures.length / perRow);
       const renderer = new Renderer(el, Renderer.Backends.SVG);
@@ -92,9 +100,9 @@ export function StaffView({ score, statuses = {}, cursor = [], ariaLabel, classN
       ctx.setFillStyle("var(--foreground)");
       ctx.setStrokeStyle("var(--foreground)");
 
-      const inCursor = new Set(cursor);
       const [num, den] = score.timeSignature;
-      const cursorXs: { x: number; y: number }[] = [];
+      const keyName = keySignatureName(score.keySignature);
+      const drawn: { note: Note; indices: number[]; y: number }[] = [];
 
       measures.forEach((m, i) => {
         const col = i % perRow;
@@ -109,6 +117,10 @@ export function StaffView({ score, statuses = {}, cursor = [], ariaLabel, classN
         if (col === 0 && clefs) {
           treble.addClef("treble");
           bass.addClef("bass");
+          if (keyName !== "C") {
+            treble.addKeySignature(keyName);
+            bass.addKeySignature(keyName);
+          }
           if (i === 0) {
             treble.addTimeSignature(`${num}/${den}`);
             bass.addTimeSignature(`${num}/${den}`);
@@ -134,27 +146,45 @@ export function StaffView({ score, statuses = {}, cursor = [], ariaLabel, classN
           .draw();
 
         const build = (tokens: typeof m.treble, clef: "treble" | "bass") => {
-          const ties: [InstanceType<typeof StaveNote>, InstanceType<typeof StaveNote>, number[]][] = [];
-          let prevTied: InstanceType<typeof StaveNote> | null = null;
+          const ties: [Note | null, Note | null, number[]][] = [];
+          let prevTied: Note | null = null;
           const notes = tokens.map((t) => {
-            const keys = t.rest ? [clef === "treble" ? "b/4" : "d/3"] : t.midis.map(vexKey);
+            const keys = t.rest ? [clef === "treble" ? "b/4" : "d/3"] : t.keys;
             const wholeBarRest = t.rest && tokens.length === 1;
             const n = new StaveNote({ keys, duration: t.duration + (t.rest ? "r" : ""), dots: t.dots, clef, autoStem: true, alignCenter: wholeBarRest });
             if (t.dots) Dot.buildAndAttach([n], { all: true });
-            t.midis.forEach((midi, k) => {
-              if (isBlackKey(midi) && !prevTied) n.addModifier(new Accidental("#"), k);
-            });
-            t.indices.forEach((idx, k) => {
-              const st = statuses[idx];
-              const color = inCursor.has(idx) ? CURSOR_COLOR : st ? STATUS_COLOR[st] : null;
-              if (color) n.setKeyStyle(k, { fillStyle: color, strokeStyle: color });
-            });
-            if (prevTied) ties.push([prevTied, n, t.midis.map((_, k) => k)]);
+            const idx = t.midis.map((_, k) => k);
+            if (t.tiedIn && !prevTied) ties.push([null, n, idx]);
+            if (prevTied) ties.push([prevTied, n, idx]);
             prevTied = t.tie ? n : null;
+            drawn.push({ note: n, indices: t.indices, y });
             return n;
           });
+          if (prevTied) ties.push([prevTied, null, tokens[tokens.length - 1].midis.map((_, k) => k)]);
+          // Triplet runs, closed every half beat they fill (8th triplets → per beat, quarter triplets → per 2 beats).
+          const tuplets: Note[][] = [];
+          let run: Note[] = [];
+          let sum = 0;
+          tokens.forEach((t, k) => {
+            if (!t.tuplet) {
+              if (run.length) tuplets.push(run);
+              run = [];
+              sum = 0;
+              return;
+            }
+            run.push(notes[k]);
+            sum += { h: 4 / 3, q: 2 / 3, "8": 1 / 3, "16": 1 / 6 }[t.duration] ?? 0;
+            if (Math.abs(sum * 2 - Math.round(sum * 2)) < 1e-4) {
+              tuplets.push(run);
+              run = [];
+              sum = 0;
+            }
+          });
+          if (run.length) tuplets.push(run);
+          const tupletObjs = tuplets.map((ns) => new Tuplet(ns, { numNotes: 3, notesOccupied: 2, bracketed: true }));
           const voice = new Voice({ numBeats: num, beatValue: den }).setMode(Voice.Mode.SOFT).addTickables(notes);
-          return { voice, notes, ties };
+          Accidental.applyAccidentals([voice], keyName);
+          return { voice, notes, ties, tupletObjs };
         };
 
         const tv = build(m.treble, "treble");
@@ -164,15 +194,10 @@ export function StaffView({ score, statuses = {}, cursor = [], ariaLabel, classN
         tv.voice.draw(ctx, treble);
         bv.voice.draw(ctx, bass);
         beams.forEach((b) => b.setContext(ctx).draw());
+        [...tv.tupletObjs, ...bv.tupletObjs].forEach((t) => t.setContext(ctx).draw());
         [...tv.ties, ...bv.ties].forEach(([a, b, idx]) =>
           new StaveTie({ firstNote: a, lastNote: b, firstIndexes: idx, lastIndexes: idx }).setContext(ctx).draw(),
         );
-        // Cursor x: first note under the cursor in this measure (either staff).
-        const hit = [...tv.notes, ...bv.notes].find((_, k) => {
-          const tok = k < m.treble.length ? m.treble[k] : m.bass[k - m.treble.length];
-          return tok.indices.some((idx) => inCursor.has(idx));
-        });
-        if (hit) cursorXs.push({ x: hit.getAbsoluteX(), y });
       });
 
       const svg = el.querySelector("svg");
@@ -182,25 +207,65 @@ export function StaffView({ score, statuses = {}, cursor = [], ariaLabel, classN
       // VexFlow hardcodes black in places; map it to the theme foreground.
       svg.querySelectorAll('[fill="black"],[fill="#000"]').forEach((n) => n.setAttribute("fill", "var(--foreground)"));
       svg.querySelectorAll('[stroke="black"],[stroke="#000"]').forEach((n) => n.setAttribute("stroke", "var(--foreground)"));
-      const c = cursorXs[0];
-      if (c) {
-        const r = document.createElementNS("http://www.w3.org/2000/svg", "rect");
-        Object.entries({ x: c.x - 8, y: c.y + 20, width: 28, height: BASS_DY + 80, rx: 6, fill: CURSOR_COLOR, opacity: 0.18 }).forEach(
-          ([k, v]) => r.setAttribute(k, String(v)),
-        );
-        svg.insertBefore(r, svg.firstChild);
-        const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        const box = el.getBoundingClientRect();
-        if (c.y * scale + box.top < 0 || (c.y + rowH) * scale + box.top > window.innerHeight)
-          r.scrollIntoView({ block: "nearest", behavior: reduce ? "auto" : "smooth" });
+
+      const heads = new Map<number, Element>();
+      const xs = new Map<number, { x: number; y: number }>();
+      for (const { note, indices, y } of drawn) {
+        if (!indices.length) continue;
+        // Noteheads are drawn bottom-up in key order, which matches the token's ascending pitches.
+        const groups = note.getSVGElement()?.querySelectorAll(".vf-notehead") ?? [];
+        indices.forEach((idx, k) => {
+          if (groups[k]) heads.set(idx, groups[k]);
+          xs.set(idx, { x: note.getAbsoluteX(), y });
+        });
       }
+      engraved.current = { heads, xs, scale };
+      setVersion((v) => v + 1);
     });
     return () => {
       cancelled = true;
     };
+  }, [measures, width, score.timeSignature, score.keySignature, ariaLabel, padTop, rowH, clefs]);
+
+  // Colour noteheads by status / cursor and place the cursor band, without re-engraving.
+  useEffect(() => {
+    const el = host.current;
+    const eng = engraved.current;
+    const svg = el?.querySelector("svg");
+    if (!el || !eng || !svg) return;
+    const paint = (g: Element, color: string | null) => {
+      for (const n of [g, ...g.querySelectorAll("*")]) {
+        const st = (n as SVGElement).style;
+        st.fill = color ?? "";
+        st.stroke = color ?? "";
+      }
+    };
+    styled.current.forEach((g) => paint(g, null));
+    styled.current = [];
+    svg.querySelector("[data-cursor]")?.remove();
+    const inCursor = new Set(cursor);
+    for (const [idx, g] of eng.heads) {
+      const st = statuses[idx];
+      const color = inCursor.has(idx) ? CURSOR_COLOR : st ? STATUS_COLOR[st] : null;
+      if (!color) continue;
+      paint(g, color);
+      styled.current.push(g);
+    }
+    const c = cursor.map((idx) => eng.xs.get(idx)).filter(Boolean).sort((a, b) => a!.y - b!.y || a!.x - b!.x)[0];
+    if (!c) return;
+    const r = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+    Object.entries({ x: c.x - 8, y: c.y + 20, width: 28, height: BASS_DY + 80, rx: 6, fill: CURSOR_COLOR, opacity: 0.18 }).forEach(
+      ([k, v]) => r.setAttribute(k, String(v)),
+    );
+    r.setAttribute("data-cursor", "");
+    svg.insertBefore(r, svg.firstChild);
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const box = el.getBoundingClientRect();
+    if (c.y * eng.scale + box.top < 0 || (c.y + rowH) * eng.scale + box.top > window.innerHeight)
+      r.scrollIntoView({ block: "nearest", behavior: reduce ? "auto" : "smooth" });
     // statusKey/cursorKey stand in for the object/array identities.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [measures, width, statusKey, cursorKey, score.timeSignature, ariaLabel, padTop, rowH, clefs]);
+  }, [version, statusKey, cursorKey, rowH]);
 
   return <div ref={host} className={className} style={{ minHeight: ROW_H - 30 }} />;
 }
