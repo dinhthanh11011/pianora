@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   toTimeline, groupChords, timelineLength, gradeOffset, toScoreTime,
-  TimingMatcher, WaitCursor, summarize, starsFor, splitDuration, vexKey, layoutMeasures, type Score,
+  TimingMatcher, WaitCursor, summarize, starsFor, splitDuration, vexKey, spelledKey, keySignatureName, layoutMeasures, type Score,
 } from "./index";
 
 // 120 bpm → 500ms per beat. C major arpeggio RH + C3 LH chord on beat 0.
@@ -104,16 +104,28 @@ describe("notation layout", () => {
     expect(splitDuration(3).map((p) => p.duration + (p.dots ? "." : ""))).toEqual(["h."]);
     expect(splitDuration(2.5).map((p) => p.duration)).toEqual(["h", "8"]);
     expect(vexKey(61)).toBe("c#/4");
+    expect(vexKey(61, true)).toBe("db/4");
+    expect(spelledKey({ midi: 59, step: "C", alter: -1 })).toBe("cb/4");
+    expect(spelledKey({ midi: 70 }, -2)).toBe("bb/4");
+    expect(keySignatureName(-3)).toBe("Eb");
+    // Triplets: 1/3 beat = triplet eighth; 7/12 = triplet eighth + 16th; 32nds supported.
+    expect(splitDuration(1 / 3)).toMatchObject([{ duration: "8", tuplet: true }]);
+    expect(splitDuration(7 / 12).map((p) => [p.duration, p.tuplet])).toEqual([["8", true], ["16", false]]);
+    expect(splitDuration(0.125)).toMatchObject([{ duration: "32", tuplet: false }]);
     const ms = layoutMeasures({
       ...score,
       notes: [...score.notes, { midi: 62, start: 4.5, duration: 5, hand: "R" }],
     });
-    expect(ms).toHaveLength(2);
+    expect(ms).toHaveLength(3);
     expect(ms[0].treble.map((t) => t.duration)).toEqual(["q", "q", "q", "q"]);
     expect(ms[0].bass).toMatchObject([{ midis: [48], duration: "w", indices: [1] }]);
-    // Bar 2: eighth rest, then D held 5 beats but clamped to bar end (3.5 = h. tied to 8).
+    // Bar 2: eighth rest, then D held 5 beats: h. + 8, tied over the bar line.
     expect(ms[1].treble.map((t) => [t.rest, t.duration, t.tie])).toEqual([
-      [true, "8", false], [false, "h", true], [false, "8", false],
+      [true, "8", false], [false, "h", true], [false, "8", true],
+    ]);
+    // Bar 3: the remaining 1.5 beats continue as an unscored, tied-in q. and rests fill the bar.
+    expect(ms[2].treble.map((t) => [t.rest, t.duration, t.dots, t.tiedIn, t.indices.length])).toEqual([
+      [false, "q", 1, true, 0], [true, "h", 0, false, 0], [true, "8", 0, false, 0],
     ]);
     expect(ms[1].bass).toMatchObject([{ rest: true, duration: "w" }]);
   });

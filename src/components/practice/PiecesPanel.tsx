@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { FileUp, Trash2 } from "lucide-react";
+import clsx from "clsx";
 import type { ScoreSummary } from "@/lib/music-core";
 import { PRACTICE_PIECES, type PracticePiece } from "@/content/curriculum/songs";
 import { importScoreFile, SCORE_FILE_ACCEPT, ScoreImportError } from "@/lib/score-import";
@@ -22,6 +23,7 @@ export function PiecesPanel({ onFinish }: { onFinish?: (summary: ScoreSummary, r
   const [index, setIndex] = useState(0);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<Status>(null);
+  const [dragging, setDragging] = useState(false);
   const input = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -69,7 +71,23 @@ export function PiecesPanel({ onFinish }: { onFinish?: (summary: ScoreSummary, r
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-3">
+      <div
+        className={clsx(
+          "flex flex-wrap items-center gap-3 rounded-2xl border-2 border-dashed p-3 transition-colors duration-200",
+          dragging ? "border-primary bg-surface-2" : "border-border",
+        )}
+        onDragOver={(e) => {
+          if (!e.dataTransfer.types.includes("Files")) return;
+          e.preventDefault();
+          setDragging(true);
+        }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setDragging(false);
+          if (!busy) void onFile(e.dataTransfer.files[0]);
+        }}
+      >
         <input
           ref={input} type="file" accept={SCORE_FILE_ACCEPT} className="sr-only" tabIndex={-1} aria-hidden
           onChange={(e) => void onFile(e.target.files?.[0])}
@@ -90,7 +108,7 @@ export function PiecesPanel({ onFinish }: { onFinish?: (summary: ScoreSummary, r
             {t("delete")}
           </button>
         )}
-        <span className="text-sm text-muted">{t("formats")}</span>
+        <span className="text-sm text-muted">{t("formats")} · {t("dropHint")}</span>
       </div>
       <p role="status" aria-live="polite" className={status?.kind === "error" ? "text-sm text-danger" : "text-sm text-success"}>
         {status?.text}

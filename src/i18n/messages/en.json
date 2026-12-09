@@ -176,14 +176,15 @@
       "pdfStep1": "Open the PDF in MuseScore 4 (File → Import PDF) or the free Audiveris to recognise the music.",
       "pdfStep2": "Check and fix any misread notes.",
       "pdfStep3": "Export as MusicXML (File → Export → MusicXML), then import that file here.",
-      "pdfNote": "Rhythms are rounded to 16th notes; repeats and tempo changes aren't supported yet.",
+      "pdfNote": "Repeats, voltas and D.C./D.S. play in order. Mid-piece tempo or time-signature changes use the first value.",
       "errors": {
         "pdf": "PDFs can't be read directly yet — convert to MusicXML first (see the guide below).",
         "unsupported": "This file format isn't supported yet.",
         "invalid": "Couldn't read the file — it may be damaged or not MusicXML/MIDI.",
         "empty": "The file has no notes playable on a piano.",
         "storage": "Couldn't save the sheet on this device."
-      }
+      },
+      "dropHint": "or drop a file here"
     }
   },
   "tools": {

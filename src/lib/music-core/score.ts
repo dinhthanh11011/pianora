@@ -11,13 +11,20 @@ export interface ScoreNote {
   duration: number;
   hand: Hand;
   finger?: Finger;
+  /** Written spelling from the source sheet (e.g. step "E", alter -1 = E♭). Derived from the key when absent. */
+  step?: Step;
+  alter?: number;
 }
+
+export type Step = "C" | "D" | "E" | "F" | "G" | "A" | "B";
 
 export interface Score {
   id: string;
   bpm: number;
   /** [beats per bar, beat unit], e.g. [3, 4]. */
   timeSignature: [number, number];
+  /** Key signature as sharps (+) / flats (−), e.g. -3 = E♭ major / C minor. Default 0. */
+  keySignature?: number;
   notes: ScoreNote[];
 }
 

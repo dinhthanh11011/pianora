@@ -59,13 +59,13 @@ describe("parseMusicXml", () => {
     expect(score.bpm).toBe(72);
     expect(score.timeSignature).toEqual([3, 4]);
     expect(score.notes).toEqual([
-      { midi: 48, start: 0, duration: 3, hand: "L" },
-      { midi: 60, start: 0, duration: 1, hand: "R", finger: 1 },
-      { midi: 64, start: 0, duration: 1, hand: "R" },
-      { midi: 62, start: 1, duration: 0.5, hand: "R" },
-      { midi: 64, start: 1.5, duration: 0.5, hand: "R" },
+      { midi: 48, start: 0, duration: 3, hand: "L", step: "C" },
+      { midi: 60, start: 0, duration: 1, hand: "R", finger: 1, step: "C" },
+      { midi: 64, start: 0, duration: 1, hand: "R", step: "E" },
+      { midi: 62, start: 1, duration: 0.5, hand: "R", step: "D" },
+      { midi: 64, start: 1.5, duration: 0.5, hand: "R", step: "E" },
       // F#4 tied across the bar line → one note.
-      { midi: 66, start: 2, duration: 2, hand: "R" },
+      { midi: 66, start: 2, duration: 2, hand: "R", step: "F", alter: 1 },
     ]);
   });
 
@@ -78,6 +78,44 @@ describe("parseMusicXml", () => {
     const withPiano = xml.replace("</score-partwise>",
       `<part id="P"><measure><attributes><divisions>1</divisions><staves>2</staves></attributes>${note("G", 4, 1, "<staff>1</staff>")}</measure></part></score-partwise>`);
     expect(parseMusicXml(withPiano, "x").score.notes.map((n) => n.midi)).toEqual([67]);
+  });
+
+  /** One-staff 4/4 part; each bar is [extra measure XML, pitch step]. */
+  const bars = (list: [string, string][], attrs = "<divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time>") =>
+    `<score-partwise><part id="P">${list
+      .map(([extra, step], i) => `<measure number="${i + 1}">${i === 0 ? `<attributes>${attrs}</attributes>` : ""}${extra}${note(step, 4, 4)}</measure>`)
+      .join("")}</part></score-partwise>`;
+  const steps = (xml: string) => parseMusicXml(xml, "x").score.notes.map((n) => n.step).join("");
+  const fwd = `<barline location="left"><repeat direction="forward"/></barline>`;
+  const back = `<barline location="right"><repeat direction="backward"/></barline>`;
+  const end = (n: string, type: string) => `<barline><ending number="${n}" type="${type}"/></barline>`;
+
+  it("unrolls repeats, voltas and D.C. al Fine", () => {
+    expect(steps(bars([["", "C"], [fwd, "D"], [back, "E"], ["", "F"]]))).toBe("CDEDEF");
+    expect(steps(bars([[fwd, "C"], [end("1", "start") + back + end("1", "stop"), "D"], [end("2", "start") + end("2", "discontinue"), "E"], ["", "F"]])))
+      .toBe("CDCEF");
+    // Second ending left unmarked (as in some exports): the next repeated section must still repeat.
+    const e1 = end("1", "start") + back + end("1", "stop");
+    expect(steps(bars([[fwd, "C"], [e1, "D"], ["", "E"], [fwd, "F"], [e1, "G"], [end("2", "start") + end("2", "stop"), "A"]])))
+      .toBe("CDCEFGFA");
+    expect(steps(bars([["", "C"], [`<direction><sound fine="yes"/></direction>`, "D"], [`<sound dacapo="yes"/>`, "E"]])))
+      .toBe("CDECD");
+    expect(steps(bars([["", "C"], [`<sound segno="s"/>`, "D"], [`<sound tocoda="c"/>`, "E"], [`<sound dalsegno="s"/>`, "F"], [`<sound coda="c"/>`, "G"]])))
+      .toBe("CDEFDEG");
+  });
+
+  it("places a pickup bar before the first bar line, keeps triplets, key and title credits", () => {
+    const xml = `<score-partwise>
+      <credit page="1"><credit-words font-size="12">Composer</credit-words></credit>
+      <credit page="1"><credit-words font-size="24">Big Title</credit-words></credit>
+      <part id="P"><measure implicit="yes"><attributes><divisions>3</divisions><key><fifths>-3</fifths></key>
+        <time><beats>3</beats><beat-type>4</beat-type></time></attributes>${note("G", 4, 3)}</measure>
+      <measure>${[0, 1, 2].map(() => note("C", 5, 1, "<time-modification><actual-notes>3</actual-notes><normal-notes>2</normal-notes></time-modification>")).join("")}${note("D", 5, 6)}</measure></part>
+    </score-partwise>`;
+    const { title, score } = parseMusicXml(xml, "x");
+    expect(title).toBe("Big Title");
+    expect(score.keySignature).toBe(-3);
+    expect(score.notes.map((n) => [n.start, n.duration])).toEqual([[2, 1], [3, 1 / 3], [3 + 1 / 3, 1 / 3], [3 + 2 / 3, 1 / 3], [4, 2]]);
   });
 
   it("errors on non-MusicXML and empty scores", () => {
@@ -105,7 +143,7 @@ function smf(format: number, division: number, tracks: number[][][]): Uint8Array
 
 describe("parseMidi", () => {
   it("reads tempo, time signature, notes and assigns hands by track pitch", () => {
-    const meta = [[0, 0xff, 0x51, 3, 0x09, 0x27, 0xc0], [0, 0xff, 0x58, 4, 3, 2, 24, 8], [0, 0xff, 0x03, 2, 0x48, 0x69]];
+    const meta = [[0, 0xff, 0x51, 3, 0x09, 0x27, 0xc0], [0, 0xff, 0x58, 4, 3, 2, 24, 8], [0, 0xff, 0x03, 2, 0x48, 0x69], [0, 0xff, 0x59, 2, 0xfd, 0]];
     // Running status on the second note-on; note-off as velocity 0.
     const low = [[0, 0x90, 48, 80], [480, 48, 0], [0, 52, 80], [960, 0x80, 52, 0]];
     const high = [[0, 0x91, 72, 90], [240, 0x81, 72, 0], [0, 0x99, 36, 100], [10, 0x89, 36, 0]];
@@ -113,6 +151,7 @@ describe("parseMidi", () => {
     expect(title).toBe("Hi");
     expect(score.bpm).toBe(100); // 600000 µs/quarter
     expect(score.timeSignature).toEqual([3, 4]);
+    expect(score.keySignature).toBe(-3);
     expect(score.notes).toEqual([
       { midi: 48, start: 0, duration: 1, hand: "L" },
       { midi: 72, start: 0, duration: 0.5, hand: "R" },

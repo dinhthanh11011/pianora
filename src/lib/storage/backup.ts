@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { ImportedPieceRecord } from "./dexie";
 import type { ProgressSnapshot } from "./types";
 
 const Stars = z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)]);
@@ -33,6 +34,29 @@ const SnapshotSchema = z.object({
   badges: z.array(z.object({ id: z.string(), earnedAt: ts, updatedAt: ts })),
 });
 
+/** Imported sheets travel with the backup (optional: older backups have none). */
+const PieceSchema = z.object({
+  id: z.string().min(1),
+  title: z.string(),
+  fileName: z.string(),
+  addedAt: ts,
+  score: z.object({
+    id: z.string(),
+    bpm: z.number().positive(),
+    timeSignature: z.tuple([z.number().int().min(1), z.number().int().min(1)]),
+    keySignature: z.number().int().min(-7).max(7).optional(),
+    notes: z.array(z.object({
+      midi: z.number().int().min(21).max(108),
+      start: z.number().nonnegative(),
+      duration: z.number().positive(),
+      hand: z.enum(["L", "R"]),
+      finger: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5)]).optional(),
+      step: z.enum(["C", "D", "E", "F", "G", "A", "B"]).optional(),
+      alter: z.number().int().min(-2).max(2).optional(),
+    })).min(1).max(50_000),
+  }),
+});
+
 export const BACKUP_APP = "pianora";
 export const BACKUP_VERSION = 1;
 
@@ -41,10 +65,17 @@ const BackupSchema = z.object({
   version: z.literal(BACKUP_VERSION),
   exportedAt: ts,
   data: SnapshotSchema,
+  pieces: z.array(PieceSchema).optional(),
 });
 
-export function toBackupJson(s: ProgressSnapshot, now = Date.now()): string {
-  return JSON.stringify({ app: BACKUP_APP, version: BACKUP_VERSION, exportedAt: now, data: s }, null, 2);
+export function toBackupJson(s: ProgressSnapshot, now = Date.now(), pieces: ImportedPieceRecord[] = []): string {
+  return JSON.stringify({ app: BACKUP_APP, version: BACKUP_VERSION, exportedAt: now, data: s, pieces }, null, 2);
+}
+
+/** Progress plus any imported sheets in the backup. */
+export function parseBackupFile(json: string): { snapshot: ProgressSnapshot; pieces: ImportedPieceRecord[] } {
+  const b = BackupSchema.parse(JSON.parse(json));
+  return { snapshot: b.data, pieces: b.pieces ?? [] };
 }
 
 /** Parse and validate a backup file; throws on anything that isn't a Pianora v1 backup. */
