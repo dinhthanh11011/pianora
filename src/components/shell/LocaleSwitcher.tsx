@@ -17,7 +17,7 @@ export function LocaleSwitcher() {
       <span className="sr-only">{t("language")}</span>
       <select
         value={locale}
-        onChange={(e) => router.replace(pathname, { locale: e.target.value as Locale })}
+        onChange={(e) => router.replace(pathname + window.location.search, { locale: e.target.value as Locale })}
         className="cursor-pointer bg-transparent text-sm font-medium uppercase text-foreground outline-none"
       >
         {routing.locales.map((l) => (

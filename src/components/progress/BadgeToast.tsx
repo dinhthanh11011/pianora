@@ -18,7 +18,7 @@ export function BadgeToast() {
   }, [id, dismiss]);
 
   return (
-    <div aria-live="polite" className="pointer-events-none fixed inset-x-4 bottom-24 z-50 flex justify-center lg:bottom-6">
+    <div aria-live="polite" className="pointer-events-none fixed inset-x-4 bottom-[calc(6rem+env(safe-area-inset-bottom))] z-50 flex justify-center lg:bottom-6">
       {id && (() => {
         const Icon = badgeIcon(id);
         return (

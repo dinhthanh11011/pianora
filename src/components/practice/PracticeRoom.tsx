@@ -9,12 +9,21 @@ import { NoteTrainer } from "./NoteTrainer";
 import { PracticePlayer } from "./PracticePlayer";
 
 const TABS = ["pieces", "notes", "free"] as const;
+type PracticeTab = (typeof TABS)[number];
 const TAB_LABEL = { pieces: "tabPieces", notes: "tabNotes", free: "tabFree" } as const;
 
-/** Tabs mount one input consumer at a time (both wire the piano input bus). */
-export function PracticeRoom() {
+/** Tabs mount one input consumer at a time (both wire the piano input bus).
+ *  The active tab lives in `?tab=` so a refresh or shared link reopens it. */
+export function PracticeRoom({ initialTab }: { initialTab?: string }) {
   const t = useTranslations("practice");
-  const [tab, setTab] = useState<(typeof TABS)[number]>("pieces");
+  const [tab, setTab] = useState<PracticeTab>(() => TABS.find((k) => k === initialTab) ?? "pieces");
+  const select = (k: PracticeTab) => {
+    setTab(k);
+    const url = new URL(window.location.href);
+    if (k === "pieces") url.searchParams.delete("tab");
+    else url.searchParams.set("tab", k);
+    window.history.replaceState(window.history.state, "", url);
+  };
   const record = useProgress((s) => s.record);
   useEffect(rehydrateProgress, []);
   return (
@@ -28,7 +37,7 @@ export function PracticeRoom() {
             type="button"
             aria-selected={tab === k}
             aria-controls={`panel-${k}`}
-            onClick={() => setTab(k)}
+            onClick={() => select(k)}
             className={clsx(
               "min-h-11 rounded-lg px-4 font-medium transition-colors duration-200",
               tab === k ? "bg-primary text-on-primary" : "hover:bg-surface-2",

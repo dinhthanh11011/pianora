@@ -32,7 +32,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </a>
 
       {/* Sidebar ≥1024px */}
-      <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-border bg-surface p-4 lg:flex">
+      <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-border bg-surface p-4 pl-[max(1rem,env(safe-area-inset-left))] lg:flex">
         <Link href="/" className="mb-8 flex items-center gap-2 px-2 text-xl font-bold">
           <Piano className="size-7 text-primary" aria-hidden />
           Pianora
@@ -59,9 +59,9 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </aside>
 
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col pr-[env(safe-area-inset-right)] max-lg:pl-[env(safe-area-inset-left)]">
         {/* Top bar <1024px */}
-        <header className="flex items-center justify-between border-b border-border bg-surface px-4 py-2 lg:hidden">
+        <header className="sticky top-0 z-40 flex items-center justify-between border-b border-border bg-surface px-4 pb-2 pt-[calc(0.5rem+env(safe-area-inset-top))] lg:hidden">
           <Link href="/" className="flex items-center gap-2 text-lg font-bold">
             <Piano className="size-6 text-primary" aria-hidden />
             Pianora
@@ -72,14 +72,14 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </header>
 
-        <main id="main" className="flex-1 pb-20 lg:pb-0">
+        <main id="main" className="flex-1 pb-[calc(5rem+env(safe-area-inset-bottom))] lg:pb-0">
           {children}
         </main>
 
         {/* Bottom nav <1024px */}
         <nav
           aria-label="Main"
-          className="fixed inset-x-0 bottom-0 z-40 flex border-t border-border bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden"
+          className="fixed inset-x-0 bottom-0 z-40 flex border-t border-border bg-surface pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] lg:hidden"
         >
           {NAV.map(({ href, key, icon: Icon }) => (
             <Link
