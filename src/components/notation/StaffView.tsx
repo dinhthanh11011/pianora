@@ -13,6 +13,8 @@ export interface StaffViewProps {
   cursor?: number[];
   ariaLabel?: string;
   className?: string;
+  /** false = no clefs, time signature or brace, as in the middle of a system. */
+  clefs?: boolean;
 }
 
 const STATUS_COLOR: Record<NoteStatus, string> = {
@@ -51,7 +53,7 @@ export const loadVexFlow = () =>
   }));
 
 /** Grand staff (treble = right hand, bass = left hand) rendered with VexFlow into SVG. */
-export function StaffView({ score, statuses = {}, cursor = [], ariaLabel, className }: StaffViewProps) {
+export function StaffView({ score, statuses = {}, cursor = [], ariaLabel, className, clefs = true }: StaffViewProps) {
   const host = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const measures = useMemo(() => layoutMeasures(score), [score]);
@@ -104,7 +106,7 @@ export function StaffView({ score, statuses = {}, cursor = [], ariaLabel, classN
         const y = row * rowH + padTop;
         const treble = new Stave(x, y, w);
         const bass = new Stave(x, y + BASS_DY, w);
-        if (col === 0) {
+        if (col === 0 && clefs) {
           treble.addClef("treble");
           bass.addClef("bass");
           if (i === 0) {
@@ -117,13 +119,13 @@ export function StaffView({ score, statuses = {}, cursor = [], ariaLabel, classN
           bass.setEndBarType(BarlineType.END);
         }
         // Align note start on both staves (time signature only on the very first bar).
-        const startX = Math.max(treble.getNoteStartX(), bass.getNoteStartX());
+        const startX = Math.max(treble.getNoteStartX(), bass.getNoteStartX()) + (col === 0 && !clefs ? 30 : 0);
         treble.setNoteStartX(startX);
         bass.setNoteStartX(startX);
         treble.setContext(ctx).draw();
         bass.setContext(ctx).draw();
         if (col === 0) {
-          new StaveConnector(treble, bass).setType("brace").setContext(ctx).draw();
+          if (clefs) new StaveConnector(treble, bass).setType("brace").setContext(ctx).draw();
           new StaveConnector(treble, bass).setType("singleLeft").setContext(ctx).draw();
         }
         new StaveConnector(treble, bass)
@@ -198,7 +200,7 @@ export function StaffView({ score, statuses = {}, cursor = [], ariaLabel, classN
     };
     // statusKey/cursorKey stand in for the object/array identities.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [measures, width, statusKey, cursorKey, score.timeSignature, ariaLabel, padTop, rowH]);
+  }, [measures, width, statusKey, cursorKey, score.timeSignature, ariaLabel, padTop, rowH, clefs]);
 
   return <div ref={host} className={className} style={{ minHeight: ROW_H - 30 }} />;
 }

@@ -162,6 +162,7 @@
       "tooShort": "Rounds under {n} questions earn no stars.",
       "nextLevel": "Next level",
       "showMap": "Show note map",
+      "hideClefs": "Hide clefs (mid-staff reading)",
       "mapLabel": "Map of note positions on the staff, aligned with the keys"
     }
   },

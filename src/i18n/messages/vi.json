@@ -162,6 +162,7 @@
       "tooShort": "Lượt dưới {n} câu không tính sao.",
       "nextLevel": "Cấp tiếp theo",
       "showMap": "Hiện bản đồ nốt",
+      "hideClefs": "Ẩn khóa (đọc giữa khuôn nhạc)",
       "mapLabel": "Bản đồ vị trí nốt trên khuông nhạc, thẳng hàng với phím đàn"
     }
   },
