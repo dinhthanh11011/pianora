@@ -255,6 +255,7 @@ export function PracticePlayer({
           statuses={showStatuses ? session.statuses : {}}
           cursor={cursor}
           ariaLabel={t("staffLabel", { title: piece.title[locale] })}
+          range={config.bars}
           onNoteClick={listening ? (i) => listen.seek(piece.score.notes[i].start) : undefined}
         />
         {phase === "countin" && (
