@@ -6,7 +6,7 @@ import clsx from "clsx";
 import { LivePiano } from "@/components/piano/LivePiano";
 import { rehydrateProgress, useProgress } from "@/stores/progress";
 import { NoteTrainer } from "./NoteTrainer";
-import { PracticePlayer } from "./PracticePlayer";
+import { PiecesPanel } from "./PiecesPanel";
 
 const TABS = ["pieces", "notes", "free"] as const;
 type PracticeTab = (typeof TABS)[number];
@@ -49,7 +49,7 @@ export function PracticeRoom({ initialTab }: { initialTab?: string }) {
       </div>
       <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
         {tab === "pieces" ? (
-          <PracticePlayer
+          <PiecesPanel
             onFinish={(s, run) =>
               record({
                 type: "practice", pieceId: run.pieceId, score: s.score, stars: s.stars, accuracy: s.accuracy, timing: s.timing,

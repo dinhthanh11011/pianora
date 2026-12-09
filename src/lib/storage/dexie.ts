@@ -1,14 +1,25 @@
 import Dexie, { type Table } from "dexie";
 import { emptySnapshot } from "@/lib/gamification/events";
+import type { Score } from "@/lib/music-core/score";
 import type { Attempt, BadgeAward, Card, ChangeSet, Day, LessonProgress, Profile, ProgressRepository, ProgressSnapshot } from "./types";
 
-class PianoraDb extends Dexie {
+/** A sheet the user imported (MusicXML/MIDI), kept on this device only. */
+export interface ImportedPieceRecord {
+  id: string;
+  title: string;
+  fileName: string;
+  addedAt: number;
+  score: Score;
+}
+
+export class PianoraDb extends Dexie {
   profile!: Table<Profile, string>;
   lessonProgress!: Table<LessonProgress, string>;
   attempts!: Table<Attempt, string>;
   days!: Table<Day, string>;
   srsCards!: Table<Card, string>;
   badges!: Table<BadgeAward, string>;
+  importedPieces!: Table<ImportedPieceRecord, string>;
 
   constructor() {
     super("pianora");
@@ -20,6 +31,7 @@ class PianoraDb extends Dexie {
       srsCards: "id, deck, due",
       badges: "id",
     });
+    this.version(2).stores({ importedPieces: "id, addedAt" });
   }
 }
 
