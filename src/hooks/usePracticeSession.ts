@@ -38,13 +38,11 @@ interface Session {
   raf: number;
   cursorKey: string;
   countIn: number;
-  /** Demo run: the app plays every note, nothing is scored. */
-  listen: boolean;
 }
 
 const newSession = (): Session => ({
   startedAt: 0, matcher: null, cursor: null, waitJudgements: [], velocities: new Map(), clicks: null,
-  played: new Set(), raf: 0, cursorKey: "", countIn: 0, listen: false,
+  played: new Set(), raf: 0, cursorKey: "", countIn: 0,
 });
 
 /** Drives one practice run over `score`: clock, input matching, auto-played other hand, results. */
@@ -64,19 +62,12 @@ export function usePracticeSession(score: Score, config: PracticeConfig) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [score, tempo, hand, rangeKey],
   );
-  /** Both hands, for the listen demo. */
-  const full = useMemo(
-    () => toTimeline(score, { tempo, range }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [score, tempo, rangeKey],
-  );
   const events = useMemo(() => groupChords(timeline), [timeline]);
   const length = useMemo(() => Math.max(timelineLength(timeline), timelineLength(other)), [timeline, other]);
   const beat = beatMs(score.bpm * tempo);
   const barCount = useMemo(() => layoutMeasures(score).length, [score]);
 
   const [phase, setPhase] = useState<Phase>("idle");
-  const [listening, setListening] = useState(false);
   const [statuses, setStatuses] = useState<Partial<Record<number, NoteStatus>>>({});
   const statusRef = useRef<Partial<Record<number, NoteStatus>>>({});
   const [cursor, setCursor] = useState<number[]>([]);
@@ -118,17 +109,10 @@ export function usePracticeSession(score: Score, config: PracticeConfig) {
   }, []);
 
   // `start` and `finish` reference each other (loop restarts), so keep the latest in a ref.
-  const startRef = useRef<(opts?: { listen?: boolean }) => Promise<void>>(async () => {});
+  const startRef = useRef<() => Promise<void>>(async () => {});
 
-  const finish = (result: ScoreSummary | null) => {
+  const finish = (result: ScoreSummary) => {
     teardown();
-    if (!result) {
-      // Listen demo: no result screen; loop replays it.
-      if (loop) return void startRef.current({ listen: true });
-      setCursor([]);
-      setListening(false);
-      return go("idle");
-    }
     if (loop) {
       setLoopSummary(result);
       void startRef.current();
@@ -151,32 +135,29 @@ export function usePracticeSession(score: Score, config: PracticeConfig) {
     }
     const latency = useSettings.getState().latencyMs;
     if (ses.matcher) mark(ses.matcher.advance(now - latency).map((j) => [j.note.index, "miss"]));
-    for (const n of ses.listen ? full : other) {
+    for (const n of other) {
       if (!ses.played.has(n.index) && n.startMs <= now) {
         ses.played.add(n.index);
         void playNotes([n.midi], n.durationMs / 1000, 75);
       }
     }
     setCursorIfChanged(
-      (ses.listen ? full : timeline).filter((n) => n.startMs - 120 <= now && now < n.startMs + Math.max(n.durationMs, 200)).map((n) => n.index),
+      timeline.filter((n) => n.startMs - 120 <= now && now < n.startMs + Math.max(n.durationMs, 200)).map((n) => n.index),
     );
-    if (now > length + TIMING_WINDOWS.ok + 150) return finish(ses.matcher ? summarize(ses.matcher.finish()) : null);
+    if (now > length + TIMING_WINDOWS.ok + 150) return finish(summarize(ses.matcher!.finish()));
     ses.raf = requestAnimationFrame(tick);
   };
 
-  /** Start a practice run, or with `listen` a demo where the app plays the whole piece (both hands). */
-  const start = async ({ listen = false }: { listen?: boolean } = {}) => {
+  const start = async () => {
     teardown();
     s.current = newSession();
-    s.current.listen = listen;
-    setListening(listen);
     statusRef.current = {};
     setStatuses({});
     setSummary(null);
     setFlashes({});
-    if (!(listen ? full : timeline).length) return setListening(false);
+    if (!timeline.length) return;
     await loadPiano();
-    if (mode === "wait" && !listen) {
+    if (mode === "wait") {
       s.current.cursor = new WaitCursor(events);
       s.current.cursorKey = "";
       setCursorIfChanged(events[0].notes.map((n) => n.index));
@@ -189,7 +170,7 @@ export function usePracticeSession(score: Score, config: PracticeConfig) {
     });
     s.current.clicks = clicks;
     s.current.startedAt = clicks.startAt + bar * beat;
-    if (!listen) s.current.matcher = new TimingMatcher(timeline);
+    s.current.matcher = new TimingMatcher(timeline);
     setCountIn((s.current.countIn = bar));
     go("countin");
     s.current.raf = requestAnimationFrame(tick);
@@ -197,11 +178,11 @@ export function usePracticeSession(score: Score, config: PracticeConfig) {
   startRef.current = start;
 
   const stop = useCallback(() => {
-    teardown();
+    // Not running: nothing to tear down — and releaseAll would cut the listen player sharing the piano.
+    if (phaseRef.current === "countin" || phaseRef.current === "playing") teardown();
     setCursor([]);
     setCountIn(0);
     setLoopSummary(null);
-    setListening(false);
     go("idle");
   }, [teardown]);
 
@@ -258,6 +239,6 @@ export function usePracticeSession(score: Score, config: PracticeConfig) {
 
   return {
     phase, start, stop, dismiss, summary, loopSummary, statuses, statusRef, cursor, countIn, flashes,
-    timeline: listening ? full : timeline, clock, barCount, listening,
+    timeline, clock, barCount,
   };
 }

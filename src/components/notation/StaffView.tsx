@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import clsx from "clsx";
 import { diatonicStep, keySignatureName, layoutMeasures, type Score } from "@/lib/music-core";
 
 /** Per-note feedback, keyed by score note index. */
@@ -15,6 +16,8 @@ export interface StaffViewProps {
   className?: string;
   /** false = no clefs, time signature or brace, as in the middle of a system. */
   clefs?: boolean;
+  /** Click on the staff picks the nearest note (score note index) — e.g. to seek a player there. */
+  onNoteClick?: (index: number) => void;
 }
 
 const STATUS_COLOR: Record<NoteStatus, string> = {
@@ -53,7 +56,7 @@ export const loadVexFlow = () =>
   }));
 
 /** Grand staff (treble = right hand, bass = left hand) rendered with VexFlow into SVG. */
-export function StaffView({ score, statuses = {}, cursor = [], ariaLabel, className, clefs = true }: StaffViewProps) {
+export function StaffView({ score, statuses = {}, cursor = [], ariaLabel, className, clefs = true, onNoteClick }: StaffViewProps) {
   const host = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const measures = useMemo(() => layoutMeasures(score), [score]);
@@ -262,11 +265,32 @@ export function StaffView({ score, statuses = {}, cursor = [], ariaLabel, classN
     svg.insertBefore(r, svg.firstChild);
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const box = el.getBoundingClientRect();
-    if (c.y * eng.scale + box.top < 0 || (c.y + rowH) * eng.scale + box.top > window.innerHeight)
+    // Floating overlays (e.g. the listen bar) reserve space via scroll-padding-bottom.
+    const coveredBottom = parseFloat(getComputedStyle(document.documentElement).scrollPaddingBottom) || 0;
+    if (c.y * eng.scale + box.top < 0 || (c.y + rowH) * eng.scale + box.top > window.innerHeight - coveredBottom)
       r.scrollIntoView({ block: "nearest", behavior: reduce ? "auto" : "smooth" });
     // statusKey/cursorKey stand in for the object/array identities.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [version, statusKey, cursorKey, rowH]);
 
-  return <div ref={host} className={className} style={{ minHeight: ROW_H - 30 }} />;
+  const pick = (e: React.MouseEvent) => {
+    const eng = engraved.current;
+    const el = host.current;
+    if (!onNoteClick || !eng || !el) return;
+    const box = el.getBoundingClientRect();
+    const x = (e.clientX - box.left) / eng.scale;
+    const y = (e.clientY - box.top) / eng.scale;
+    let best = -1;
+    let bestD = 40; // svg units: ignore clicks far from any note (margins, clefs)
+    for (const [idx, p] of eng.xs) {
+      if (y < p.y || y > p.y + rowH) continue;
+      const d = Math.abs(p.x + 6 - x);
+      if (d < bestD) [best, bestD] = [idx, d];
+    }
+    if (best >= 0) onNoteClick(best);
+  };
+
+  return (
+    <div ref={host} className={clsx(className, onNoteClick && "cursor-pointer")} style={{ minHeight: ROW_H - 30 }} onClick={onNoteClick && pick} />
+  );
 }

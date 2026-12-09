@@ -4,10 +4,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Headphones, Play, Square } from "lucide-react";
 import clsx from "clsx";
-import { PIANO_MAX, PIANO_MIN, type ScoreSummary } from "@/lib/music-core";
+import { PIANO_MAX, PIANO_MIN, barBeats, type ScoreSummary } from "@/lib/music-core";
 import { PRACTICE_PIECES, type PracticePiece } from "@/content/curriculum/songs";
 import { usePianoInput, pointerHandlers } from "@/hooks/usePianoInput";
 import { usePracticeSession, type PracticeConfig, type PracticeMode } from "@/hooks/usePracticeSession";
+import { useListenPlayer } from "@/hooks/useListenPlayer";
 import { useInputStore } from "@/stores/input";
 import { StaffView } from "@/components/notation/StaffView";
 import { Keyboard88, type Hand as KeyHand, type KeyState } from "@/components/piano/Keyboard88";
@@ -15,9 +16,11 @@ import { MidiStatus } from "@/components/piano/MidiStatus";
 import { keyLayout } from "@/components/piano/keyLayout";
 import { FallingNotes } from "./FallingNotes";
 import { ResultPanel } from "./ResultPanel";
+import { ListenBar, TEMPO_MAX, TEMPO_MIN } from "./ListenBar";
 
 const MODES: PracticeMode[] = ["wait", "playalong", "performance"];
 const HANDS = ["both", "R", "L"] as const;
+const NO_NOTES: number[] = [];
 
 function Segmented<T extends string>({
   label, value, options, onChange, render, disabled,
@@ -95,8 +98,17 @@ export function PracticePlayer({
   const set = (patch: Partial<PracticeConfig>) => setConfig((c) => ({ ...c, ...patch }));
 
   const session = usePracticeSession(piece.score, config);
-  const { phase, cursor, flashes, summary } = session;
+  const { phase, flashes, summary } = session;
   const running = phase === "countin" || phase === "playing";
+  const [listenHand, setListenHand] = useState<PracticeConfig["hand"]>("both");
+  const barLen = barBeats(piece.score.timeSignature);
+  const listen = useListenPlayer(piece.score, {
+    tempo: config.tempo, hand: listenHand, loop: config.loop, metronome: config.metronome,
+    range: config.bars ? { from: (config.bars.from - 1) * barLen, to: config.bars.to * barLen } : null,
+  });
+  const listening = listen.status !== "off";
+  /** What drives the visuals: the listen demo or the practice run. */
+  const cursor = listening ? listen.cursor : running ? session.cursor : NO_NOTES;
   const perf = config.mode === "performance";
   const active = useInputStore((st) => st.active);
   const finish = useRef(onFinish);
@@ -128,7 +140,7 @@ export function PracticePlayer({
     const states: Partial<Record<number, KeyState>> = {};
     const hands: Partial<Record<number, KeyHand>> = {};
     const fingers: Partial<Record<number, number>> = {};
-    if (running && !perf) {
+    if (listening || (running && !perf)) {
       for (const idx of cursor) {
         const n = piece.score.notes[idx];
         states[n.midi] = "expected";
@@ -139,7 +151,7 @@ export function PracticePlayer({
     active.forEach((m) => (states[m] ??= "active"));
     if (!perf) for (const [m, f] of Object.entries(flashes)) states[Number(m)] = f;
     return { states, hands, fingers };
-  }, [running, perf, cursor, piece, active, flashes]);
+  }, [listening, running, perf, cursor, piece, active, flashes]);
 
   const barFrom = config.bars?.from ?? 1;
   const barTo = config.bars?.to ?? session.barCount;
@@ -176,7 +188,7 @@ export function PracticePlayer({
             {t("tempo")}: <strong className="tabular text-foreground">{Math.round(config.tempo * 100)}%</strong> · {bpm} BPM
           </span>
           <input
-            type="range" min={40} max={120} step={5} value={config.tempo * 100} disabled={running}
+            type="range" min={TEMPO_MIN * 100} max={TEMPO_MAX * 100} step={5} value={config.tempo * 100} disabled={running}
             onChange={(e) => set({ tempo: Number(e.target.value) / 100 })}
             className="min-h-11 w-full accent-[var(--primary)]"
           />
@@ -196,10 +208,10 @@ export function PracticePlayer({
           <Toggle label={t("metronome")} checked={config.metronome} disabled={running} onChange={(metronome) => set({ metronome })} />
           <Toggle label={t("fallingNotes")} checked={showFalling} onChange={setShowFalling} />
         </div>
-        {!running && (
+        {!running && !listening && (
           <button
             type="button"
-            onClick={() => void session.start({ listen: true })}
+            onClick={() => void listen.play()}
             className="ml-auto inline-flex min-h-11 items-center gap-2 rounded-xl bg-surface-2 px-5 font-semibold text-foreground hover:bg-border"
           >
             <Headphones className="size-5" aria-hidden />
@@ -208,7 +220,11 @@ export function PracticePlayer({
         )}
         <button
           type="button"
-          onClick={() => (running ? session.stop() : void session.start())}
+          onClick={() => {
+            if (running) return session.stop();
+            listen.close();
+            void session.start();
+          }}
           className={clsx(
             running ? "ml-auto" : "",
             "inline-flex min-h-11 items-center gap-2 rounded-xl px-6 font-semibold",
@@ -221,8 +237,8 @@ export function PracticePlayer({
       </div>
 
       <p className="text-sm text-muted" aria-live="polite">
-        {session.listening ? t("listening") : t(`modeHelp.${config.mode}`)}
-        {!session.listening && config.hand !== "both" && config.mode !== "wait" && ` ${t("otherHandAuto")}`}
+        {listening ? t("listening") : t(`modeHelp.${config.mode}`)}
+        {!listening && config.hand !== "both" && config.mode !== "wait" && ` ${t("otherHandAuto")}`}
         {session.loopSummary && ` · ${t("lastLoop", { score: session.loopSummary.score })}`}
       </p>
 
@@ -237,8 +253,9 @@ export function PracticePlayer({
         <StaffView
           score={piece.score}
           statuses={showStatuses ? session.statuses : {}}
-          cursor={running ? cursor : []}
+          cursor={cursor}
           ariaLabel={t("staffLabel", { title: piece.title[locale] })}
+          onNoteClick={listening ? (i) => listen.seek(piece.score.notes[i].start) : undefined}
         />
         {phase === "countin" && (
           <div className="pointer-events-none absolute inset-0 grid place-items-center" aria-live="assertive">
@@ -255,13 +272,29 @@ export function PracticePlayer({
         <div className="mx-auto min-w-[640px]" style={{ maxWidth: keyLayout(from, to).whites.length * 44 }}>
           {showFalling && !perf && (
             <FallingNotes
-              timeline={session.timeline} from={from} to={to} clock={session.clock}
-              statuses={session.statusRef} running={running} opacity={Math.max(0.3, 1 - piece.level * 0.15)}
+              timeline={listening ? listen.timeline : session.timeline} from={from} to={to}
+              clock={listening ? listen.clock : session.clock}
+              statuses={session.statusRef} running={running || listening} opacity={Math.max(0.3, 1 - piece.level * 0.15)}
             />
           )}
           <Keyboard88 from={from} to={to} {...keys} {...pointerHandlers} ariaLabel={t("keyboardLabel")} />
         </div>
       </div>
+
+      {listening && (
+        <>
+          {/* Room so the floating bar never covers the keyboard at the end of the page. */}
+          <div aria-hidden className="h-36 sm:h-28" />
+          <ListenBar
+            player={listen} title={piece.title[locale]}
+            tempo={config.tempo} onTempo={(tempo) => set({ tempo })}
+            loop={config.loop} onLoop={(loop) => set({ loop })}
+            metronome={config.metronome} onMetronome={(metronome) => set({ metronome })}
+            hand={listenHand} onHand={setListenHand}
+            bars={config.bars} onBars={(bars) => set({ bars: bars && bars.from === 1 && bars.to === session.barCount ? null : bars })}
+          />
+        </>
+      )}
     </section>
   );
 }

@@ -10,3 +10,4 @@ export * from "./notation";
 export * from "./drills";
 export * from "./noteTrainer";
 export * from "./staffGeometry";
+export * from "./playback";

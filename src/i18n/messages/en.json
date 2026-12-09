@@ -187,7 +187,33 @@
       "dropHint": "or drop a file here"
     },
     "listen": "Listen",
-    "listening": "Playing the whole piece (both hands) — watch the keys light up. Press Stop to practise."
+    "listening": "Listening — use the control bar below to pause, seek, pick an A–B range or change tempo. Click a note on the staff to jump there.",
+    "listenBar": {
+      "label": "Listen player: {title}",
+      "seek": "Playback position",
+      "barOf": "Bar {bar}/{total}",
+      "play": "Play",
+      "pause": "Pause",
+      "stop": "Back to range start",
+      "prevBar": "Previous bar",
+      "nextBar": "Next bar",
+      "range": "Listening range",
+      "setA": "Set A",
+      "setB": "Set B",
+      "setAHelp": "Start the range at the current bar",
+      "setBHelp": "End the range at the current bar",
+      "rangeValue": "Bars {from}–{to}",
+      "clearRange": "Clear range, play whole piece",
+      "loop": "Loop",
+      "slower": "5% slower",
+      "faster": "5% faster",
+      "close": "Close player",
+      "hands": {
+        "both": "Both",
+        "R": "Right",
+        "L": "Left"
+      }
+    }
   },
   "tools": {
     "title": "Tools",
