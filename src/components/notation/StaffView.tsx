@@ -251,7 +251,8 @@ export function StaffView({ score, statuses = {}, cursor = [], ariaLabel, classN
       paint(g, color);
       styled.current.push(g);
     }
-    const c = cursor.map((idx) => eng.xs.get(idx)).filter(Boolean).sort((a, b) => a!.y - b!.y || a!.x - b!.x)[0];
+    // Band on the newest onset: held notes (e.g. a whole note in the bass) shouldn't pin it to the bar start.
+    const c = cursor.map((idx) => eng.xs.get(idx)).filter(Boolean).sort((a, b) => b!.y - a!.y || b!.x - a!.x)[0];
     if (!c) return;
     const r = document.createElementNS("http://www.w3.org/2000/svg", "rect");
     Object.entries({ x: c.x - 8, y: c.y + 20, width: 28, height: BASS_DY + 80, rx: 6, fill: CURSOR_COLOR, opacity: 0.18 }).forEach(

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { Play, Square } from "lucide-react";
+import { Headphones, Play, Square } from "lucide-react";
 import clsx from "clsx";
 import { PIANO_MAX, PIANO_MIN, type ScoreSummary } from "@/lib/music-core";
 import { PRACTICE_PIECES, type PracticePiece } from "@/content/curriculum/songs";
@@ -196,11 +196,22 @@ export function PracticePlayer({
           <Toggle label={t("metronome")} checked={config.metronome} disabled={running} onChange={(metronome) => set({ metronome })} />
           <Toggle label={t("fallingNotes")} checked={showFalling} onChange={setShowFalling} />
         </div>
+        {!running && (
+          <button
+            type="button"
+            onClick={() => void session.start({ listen: true })}
+            className="ml-auto inline-flex min-h-11 items-center gap-2 rounded-xl bg-surface-2 px-5 font-semibold text-foreground hover:bg-border"
+          >
+            <Headphones className="size-5" aria-hidden />
+            {t("listen")}
+          </button>
+        )}
         <button
           type="button"
           onClick={() => (running ? session.stop() : void session.start())}
           className={clsx(
-            "ml-auto inline-flex min-h-11 items-center gap-2 rounded-xl px-6 font-semibold",
+            running ? "ml-auto" : "",
+            "inline-flex min-h-11 items-center gap-2 rounded-xl px-6 font-semibold",
             running ? "bg-surface-2 text-foreground hover:bg-border" : "bg-primary text-on-primary",
           )}
         >
@@ -210,8 +221,8 @@ export function PracticePlayer({
       </div>
 
       <p className="text-sm text-muted" aria-live="polite">
-        {t(`modeHelp.${config.mode}`)}
-        {config.hand !== "both" && config.mode !== "wait" && ` ${t("otherHandAuto")}`}
+        {session.listening ? t("listening") : t(`modeHelp.${config.mode}`)}
+        {!session.listening && config.hand !== "both" && config.mode !== "wait" && ` ${t("otherHandAuto")}`}
         {session.loopSummary && ` · ${t("lastLoop", { score: session.loopSummary.score })}`}
       </p>
 
