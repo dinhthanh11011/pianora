@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { notFound } from "next/navigation";
 import { Be_Vietnam_Pro } from "next/font/google";
@@ -16,6 +16,9 @@ const font = Be_Vietnam_Pro({
 
 // Applies the saved theme before first paint to avoid a flash.
 const themeScript = `try{var t=localStorage.getItem('pianora-theme');if(t==='light')document.documentElement.dataset.theme='light'}catch(e){}`;
+
+// viewport-fit=cover lets the app draw under notches / home indicator; AppShell pads with env(safe-area-inset-*).
+export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover" };
 
 export function generateStaticParams() {
   return routing.locales.map((locale) => ({ locale }));

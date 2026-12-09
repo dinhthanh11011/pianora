@@ -90,3 +90,4 @@ Legend: `[x]` done · `[~]` in progress · `[ ]` todo
 - Curriculum: `src/content/curriculum/{schema,index,level0-3,songs,build}.ts` · lesson UI `src/components/lesson/*` (LessonPlayer, PathView, drills) · progress `src/stores/progress.ts` (`record(event)`)
 - Progress: `src/lib/storage/{types,dexie,memory,backup,legacy}.ts` · `src/lib/gamification/{events,streak,srs,decks,badges,xp,goal,dates}.ts` · UI `src/components/progress/{Dashboard,ReviewSession,StatsView,Charts,BadgeToast}.tsx`
 - 2026-12-09 S6: P6.0d — note trainer "Ẩn khóa" option: `StaffView` `clefs={false}` drops clefs, time signature and brace to simulate reading mid-system; pref `hideClefs` persisted. Typecheck + lint clean, verified in browser.
+- 2026-12-09 S7: mobile safe-area (viewport-fit=cover; header/nav/main/toast pad with env(safe-area-inset-*)); Practice tab kept in `?tab=` so refresh / locale switch stay on it. Verified via prod build + Playwright.
