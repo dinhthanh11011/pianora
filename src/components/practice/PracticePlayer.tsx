@@ -60,6 +60,9 @@ export interface PracticePlayerProps {
   /** Set false when a parent already wires piano input (e.g. the lesson player). */
   wireInput?: boolean;
   onFinish?: (summary: ScoreSummary, run: PracticeRun) => void;
+  /** Controlled piece selection (index into `pieces`); uncontrolled when omitted. */
+  pieceIndex?: number;
+  onPieceIndexChange?: (index: number) => void;
 }
 
 /** What was practised, for progress records. */
@@ -69,15 +72,25 @@ export interface PracticeRun {
   durationMs: number;
 }
 
-export function PracticePlayer({ pieces = PRACTICE_PIECES, initial, wireInput = true, onFinish }: PracticePlayerProps) {
+export function PracticePlayer({
+  pieces = PRACTICE_PIECES, initial, wireInput = true, onFinish, pieceIndex, onPieceIndexChange,
+}: PracticePlayerProps) {
   usePianoInput({ enabled: wireInput });
   const t = useTranslations("practice");
   const locale = useLocale() as "vi" | "en";
-  const [pieceIdx, setPieceIdx] = useState(0);
+  const [ownIdx, setOwnIdx] = useState(0);
+  const pieceIdx = Math.min(pieceIndex ?? ownIdx, pieces.length - 1);
+  const setPieceIdx = onPieceIndexChange ?? setOwnIdx;
   const piece = pieces[pieceIdx];
   const [config, setConfig] = useState<PracticeConfig>({
     mode: "wait", tempo: 1, hand: "both", bars: null, loop: false, metronome: true, ...initial,
   });
+  // A–B range belongs to one piece: reset it whenever the piece changes (also from outside).
+  const [barsPiece, setBarsPiece] = useState(piece.score.id);
+  if (barsPiece !== piece.score.id) {
+    setBarsPiece(piece.score.id);
+    setConfig((c) => ({ ...c, bars: null }));
+  }
   const [showFalling, setShowFalling] = useState(true);
   const set = (patch: Partial<PracticeConfig>) => setConfig((c) => ({ ...c, ...patch }));
 
@@ -145,10 +158,8 @@ export function PracticePlayer({ pieces = PRACTICE_PIECES, initial, wireInput = 
       <div className="flex flex-wrap items-end gap-x-6 gap-y-4 rounded-2xl border border-border bg-surface p-4">
         {pieces.length > 1 && <label className="flex flex-col gap-1 text-sm text-muted">
           {t("piece")}
-          <select value={pieceIdx} disabled={running} onChange={(e) => {
-            setPieceIdx(Number(e.target.value));
-            set({ bars: null });
-          }} className={clsx(field, "min-h-11")}>
+          <select value={pieceIdx} disabled={running} onChange={(e) => setPieceIdx(Number(e.target.value))}
+            className={clsx(field, "min-h-11")}>
             {pieces.map((p, i) => <option key={p.score.id} value={i}>{p.title[locale]}</option>)}
           </select>
         </label>}

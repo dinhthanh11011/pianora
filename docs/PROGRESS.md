@@ -53,6 +53,7 @@ Legend: `[x]` done · `[~]` in progress · `[ ]` todo
 
 ### P6 — Expansion
 - [ ] P6.1 Content L4–L5 · [ ] P6.2 L6–L7 · [ ] P6.3 L8–L10
+- [x] P6.0e Sheet import (Practice → Bài luyện → "Nhập bản nhạc"): MusicXML/.mxl/MIDI → Score, stored in Dexie `importedPieces`; PDF → convert via MuseScore/Audiveris (guide in UI)
 - [x] P6.0 Note-reading trainer (Practice → "Đọc nốt" tab): 15 levels Cơ bản/Trung cấp/Nâng cao + custom range + 20/50/∞ rounds
 - [ ] P6.4 Ear training · [ ] P6.5 Sight-reading generator · [ ] P6.6 Song library (public domain)
 - [ ] P6.7 PWA (manifest, service worker, sample caching) · [ ] P6.8 UX polish vs MASTER checklist, Lighthouse
@@ -91,3 +92,4 @@ Legend: `[x]` done · `[~]` in progress · `[ ]` todo
 - Progress: `src/lib/storage/{types,dexie,memory,backup,legacy}.ts` · `src/lib/gamification/{events,streak,srs,decks,badges,xp,goal,dates}.ts` · UI `src/components/progress/{Dashboard,ReviewSession,StatsView,Charts,BadgeToast}.tsx`
 - 2026-12-09 S6: P6.0d — note trainer "Ẩn khóa" option: `StaffView` `clefs={false}` drops clefs, time signature and brace to simulate reading mid-system; pref `hideClefs` persisted. Typecheck + lint clean, verified in browser.
 - 2026-12-09 S7: mobile safe-area (viewport-fit=cover; header/nav/main/toast pad with env(safe-area-inset-*)); Practice tab kept in `?tab=` so refresh / locale switch stay on it. Verified via prod build + Playwright.
+- 2026-12-09 S8: P6.0e sheet import — `src/lib/score-import/` (mini XML reader, MusicXML partwise, .mxl unzip via DecompressionStream, SMF parser, 16th-grid snap) + `PiecesPanel`; Dexie v2 `importedPieces`. Limits: no repeats/tempo changes/tuplets, PDF not parsed directly. Tests + prod build + Playwright verified.
