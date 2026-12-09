@@ -18,6 +18,8 @@ export interface StaffViewProps {
   clefs?: boolean;
   /** Click on the staff picks the nearest note (score note index) — e.g. to seek a player there. */
   onNoteClick?: (index: number) => void;
+  /** 1-based inclusive bar range (A–B) to mark on the staff. */
+  range?: { from: number; to: number } | null;
 }
 
 const STATUS_COLOR: Record<NoteStatus, string> = {
@@ -28,6 +30,7 @@ const STATUS_COLOR: Record<NoteStatus, string> = {
   miss: "var(--danger)",
 };
 const CURSOR_COLOR = "var(--primary)";
+const RANGE_COLOR = "var(--accent)";
 const MEASURE_W = 230;
 const HEAD_W = 80; // clef + time signature on the first bar of a row
 const ROW_H = 230;
@@ -56,7 +59,7 @@ export const loadVexFlow = () =>
   }));
 
 /** Grand staff (treble = right hand, bass = left hand) rendered with VexFlow into SVG. */
-export function StaffView({ score, statuses = {}, cursor = [], ariaLabel, className, clefs = true, onNoteClick }: StaffViewProps) {
+export function StaffView({ score, statuses = {}, cursor = [], ariaLabel, className, clefs = true, onNoteClick, range }: StaffViewProps) {
   const host = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const measures = useMemo(() => layoutMeasures(score), [score]);
@@ -74,7 +77,13 @@ export function StaffView({ score, statuses = {}, cursor = [], ariaLabel, classN
   const cursorKey = cursor.join(",");
   const statusKey = JSON.stringify(statuses);
   /** Filled by the engraving pass: notehead groups and x per score note index. */
-  const engraved = useRef<{ heads: Map<number, Element>; xs: Map<number, { x: number; y: number }>; scale: number } | null>(null);
+  const engraved = useRef<{
+    heads: Map<number, Element>;
+    xs: Map<number, { x: number; y: number }>;
+    /** Per measure: music area [left, right] and row top, in svg units. */
+    bars: { left: number; right: number; y: number }[];
+    scale: number;
+  } | null>(null);
   const styled = useRef<Element[]>([]);
   const [version, setVersion] = useState(0);
 
@@ -106,6 +115,7 @@ export function StaffView({ score, statuses = {}, cursor = [], ariaLabel, classN
       const [num, den] = score.timeSignature;
       const keyName = keySignatureName(score.keySignature);
       const drawn: { note: Note; indices: number[]; y: number }[] = [];
+      const bars: { left: number; right: number; y: number }[] = [];
 
       measures.forEach((m, i) => {
         const col = i % perRow;
@@ -137,6 +147,7 @@ export function StaffView({ score, statuses = {}, cursor = [], ariaLabel, classN
         const startX = Math.max(treble.getNoteStartX(), bass.getNoteStartX()) + (col === 0 && !clefs ? 30 : 0);
         treble.setNoteStartX(startX);
         bass.setNoteStartX(startX);
+        bars.push({ left: col === 0 ? startX - 12 : x, right: x + w, y });
         treble.setContext(ctx).draw();
         bass.setContext(ctx).draw();
         if (col === 0) {
@@ -222,7 +233,7 @@ export function StaffView({ score, statuses = {}, cursor = [], ariaLabel, classN
           xs.set(idx, { x: note.getAbsoluteX(), y });
         });
       }
-      engraved.current = { heads, xs, scale };
+      engraved.current = { heads, xs, bars, scale };
       setVersion((v) => v + 1);
     });
     return () => {
@@ -245,7 +256,49 @@ export function StaffView({ score, statuses = {}, cursor = [], ariaLabel, classN
     };
     styled.current.forEach((g) => paint(g, null));
     styled.current = [];
-    svg.querySelector("[data-cursor]")?.remove();
+    svg.querySelectorAll("[data-cursor],[data-range]").forEach((n) => n.remove());
+    // A–B range: light shading behind the music; accent lines + A/B badges on top of it.
+    if (range) {
+      const svgNS = "http://www.w3.org/2000/svg";
+      const group = () => {
+        const g = document.createElementNS(svgNS, "g");
+        g.setAttribute("data-range", "");
+        g.setAttribute("aria-hidden", "true");
+        return g;
+      };
+      const back = group();
+      const front = group();
+      // The svg inherits VexFlow's music font; labels use the UI font.
+      front.style.fontFamily = getComputedStyle(document.body).fontFamily;
+      let g = back;
+      const add = (tag: string, attrs: Record<string, string | number>, text?: string) => {
+        const n = document.createElementNS(svgNS, tag);
+        Object.entries(attrs).forEach(([k, v]) => n.setAttribute(k, String(v)));
+        if (text) n.textContent = text;
+        g.appendChild(n);
+      };
+      const top = (b: { y: number }) => b.y + 20;
+      const height = BASS_DY + 80;
+      eng.bars.slice(range.from - 1, range.to).forEach((b) =>
+        add("rect", { x: b.left, y: top(b), width: b.right - b.left, height, fill: RANGE_COLOR, opacity: 0.1 }),
+      );
+      g = front;
+      const mark = (b: { y: number } | undefined, x: number, label: string, side: 1 | -1) => {
+        if (!b) return;
+        add("rect", { x: x - 1.5, y: top(b), width: 3, height, rx: 1.5, fill: RANGE_COLOR });
+        const bx = side > 0 ? x : x - 18;
+        add("rect", { x: bx, y: top(b), width: 18, height: 18, rx: 4, fill: RANGE_COLOR });
+        add("text", {
+          x: bx + 9, y: top(b) + 13.5, "text-anchor": "middle", "font-size": 13, "font-weight": 700, fill: "var(--background)",
+        }, label);
+      };
+      const a = eng.bars[range.from - 1];
+      const b = eng.bars[range.to - 1];
+      mark(a, a?.left ?? 0, "A", 1);
+      mark(b, b?.right ?? 0, "B", -1);
+      svg.insertBefore(back, svg.firstChild);
+      svg.appendChild(front);
+    }
     const inCursor = new Set(cursor);
     for (const [idx, g] of eng.heads) {
       const st = statuses[idx];
@@ -271,7 +324,7 @@ export function StaffView({ score, statuses = {}, cursor = [], ariaLabel, classN
       r.scrollIntoView({ block: "nearest", behavior: reduce ? "auto" : "smooth" });
     // statusKey/cursorKey stand in for the object/array identities.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [version, statusKey, cursorKey, rowH]);
+  }, [version, statusKey, cursorKey, rowH, range?.from, range?.to]);
 
   const pick = (e: React.MouseEvent) => {
     const eng = engraved.current;
