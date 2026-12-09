@@ -27,8 +27,8 @@ const STORE_KEY = "pianora-note-trainer";
 const CUSTOM = "custom";
 const refId = (id: string) => `notes-${id}`;
 
-interface Prefs { level: string; custom: [number, number]; count: number; exact: boolean; map: boolean }
-const DEFAULT_PREFS: Prefs = { level: "", custom: [48, 72], count: MIN_ROUND, exact: false, map: true };
+interface Prefs { level: string; custom: [number, number]; count: number; exact: boolean; map: boolean; hideClefs: boolean }
+const DEFAULT_PREFS: Prefs = { level: "", custom: [48, 72], count: MIN_ROUND, exact: false, map: true, hideClefs: false };
 
 /** Settings survive reloads; bad or missing data falls back to defaults ("" = recommended level). */
 function loadPrefs(): Prefs {
@@ -41,6 +41,7 @@ function loadPrefs(): Prefs {
       count: (COUNTS as readonly number[]).includes(p.count) ? p.count : MIN_ROUND,
       exact: p.exact === true,
       map: p.map !== false,
+      hideClefs: p.hideClefs === true,
     };
   } catch {
     return DEFAULT_PREFS;
@@ -73,7 +74,7 @@ export function NoteTrainer() {
   const recommended = nextLevel(best);
 
   const [prefs, setPrefs] = useState(loadPrefs);
-  const { count, exact, map } = prefs;
+  const { count, exact, map, hideClefs } = prefs;
   const update = (p: Partial<Prefs>) => setPrefs((x) => ({ ...x, ...p }));
   useEffect(() => localStorage.setItem(STORE_KEY, JSON.stringify(prefs)), [prefs]);
   const [picking, setPicking] = useState(false);
@@ -309,6 +310,10 @@ export function NoteTrainer() {
           <input type="checkbox" checked={map} onChange={(e) => update({ map: e.target.checked })} className="size-5 accent-[var(--primary)]" />
           {t("showMap")}
         </label>
+        <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm">
+          <input type="checkbox" checked={hideClefs} onChange={(e) => update({ hideClefs: e.target.checked })} className="size-5 accent-[var(--primary)]" />
+          {t("hideClefs")}
+        </label>
       </div>
       <p className="text-sm text-muted">{t(exact ? "helpExact" : "help")}</p>
 
@@ -327,7 +332,7 @@ export function NoteTrainer() {
 
       {score && (
         <div className="max-w-sm rounded-2xl border border-border bg-surface p-2">
-          <StaffView score={score} ariaLabel={t("staffLabel")} />
+          <StaffView score={score} clefs={!hideClefs} ariaLabel={t("staffLabel")} />
         </div>
       )}
 
