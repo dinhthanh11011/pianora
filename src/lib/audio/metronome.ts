@@ -14,11 +14,7 @@ let beat = 0;
 export async function startMetronome({ bpm, beatsPerBar, onBeat }: MetronomeOptions): Promise<void> {
   const Tone = await startAudio();
   stopMetronome();
-  click ??= new Tone.Synth({
-    oscillator: { type: "square" },
-    envelope: { attack: 0.001, decay: 0.05, sustain: 0, release: 0.01 },
-    volume: -10,
-  }).toDestination();
+  clickSynth(Tone);
   const transport = Tone.getTransport();
   transport.bpm.value = bpm;
   beat = 0;
@@ -29,6 +25,18 @@ export async function startMetronome({ bpm, beatsPerBar, onBeat }: MetronomeOpti
     beat++;
   }, "4n").start(0);
   transport.start();
+}
+
+const clickSynth = (Tone: Awaited<ReturnType<typeof startAudio>>) =>
+  (click ??= new Tone.Synth({
+    oscillator: { type: "square" },
+    envelope: { attack: 0.001, decay: 0.05, sustain: 0, release: 0.01 },
+    volume: -10,
+  }).toDestination());
+
+/** One click right now (accented on the downbeat) — for players that drive their own clock. */
+export async function clickNow(accent: boolean): Promise<void> {
+  clickSynth(await startAudio()).triggerAttackRelease(accent ? "C6" : "G5", "32n");
 }
 
 export async function setMetronomeBpm(bpm: number): Promise<void> {

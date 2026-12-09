@@ -187,7 +187,33 @@
       "dropHint": "hoặc kéo thả file vào đây"
     },
     "listen": "Nghe thử",
-    "listening": "Đang phát mẫu cả bài (hai tay) — xem nốt sáng trên phím đàn. Bấm Dừng để tự luyện."
+    "listening": "Đang nghe thử — dùng thanh điều khiển bên dưới để tạm dừng, tua, chọn đoạn A–B hoặc đổi tốc độ. Bấm vào nốt trên khuông để nhảy tới đó.",
+    "listenBar": {
+      "label": "Trình phát nghe thử: {title}",
+      "seek": "Vị trí phát",
+      "barOf": "Ô {bar}/{total}",
+      "play": "Phát",
+      "pause": "Tạm dừng",
+      "stop": "Về đầu đoạn",
+      "prevBar": "Ô trước",
+      "nextBar": "Ô sau",
+      "range": "Đoạn nghe",
+      "setA": "Đặt A",
+      "setB": "Đặt B",
+      "setAHelp": "Bắt đầu đoạn từ ô nhịp đang phát",
+      "setBHelp": "Kết thúc đoạn ở ô nhịp đang phát",
+      "rangeValue": "Ô {from}–{to}",
+      "clearRange": "Bỏ đoạn, nghe cả bài",
+      "loop": "Lặp",
+      "slower": "Chậm hơn 5%",
+      "faster": "Nhanh hơn 5%",
+      "close": "Đóng trình phát",
+      "hands": {
+        "both": "2 tay",
+        "R": "Phải",
+        "L": "Trái"
+      }
+    }
   },
   "tools": {
     "title": "Công cụ",
