@@ -185,7 +185,9 @@
         "storage": "Couldn't save the sheet on this device."
       },
       "dropHint": "or drop a file here"
-    }
+    },
+    "listen": "Listen",
+    "listening": "Playing the whole piece (both hands) — watch the keys light up. Press Stop to practise."
   },
   "tools": {
     "title": "Tools",

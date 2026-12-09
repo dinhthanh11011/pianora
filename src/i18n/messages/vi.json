@@ -185,7 +185,9 @@
         "storage": "Không lưu được bản nhạc trên thiết bị này."
       },
       "dropHint": "hoặc kéo thả file vào đây"
-    }
+    },
+    "listen": "Nghe thử",
+    "listening": "Đang phát mẫu cả bài (hai tay) — xem nốt sáng trên phím đàn. Bấm Dừng để tự luyện."
   },
   "tools": {
     "title": "Công cụ",
