@@ -127,6 +127,10 @@ export function StaffView({ score, statuses = {}, cursor = [], ariaLabel, classN
         const y = row * rowH + padTop;
         const treble = new Stave(x, y, w);
         const bass = new Stave(x, y + BASS_DY, w);
+        // VexFlow's default ledger lines are hardcoded #444 — invisible on the dark theme.
+        const ledger = { strokeStyle: "var(--foreground)", lineWidth: 2 };
+        treble.setDefaultLedgerLineStyle(ledger);
+        bass.setDefaultLedgerLineStyle(ledger);
         if (col === 0 && clefs) {
           treble.addClef("treble");
           bass.addClef("bass");
