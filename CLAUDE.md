@@ -26,3 +26,6 @@ Piano learning web app (PWA), "zero to hero", 88 keys, MIDI input, vi/en. **Fron
 
 ## Commands
 - `npm run dev` · `npm run build` · `npm run lint` · `npm test` (vitest run)
+
+## Known pitfalls
+- Playwright MCP only writes inside the repo: screenshot to `.playwright-mcp/<name>.png`, not the `/private/tmp` scratchpad ("outside allowed roots"). `cp` it out if needed, then `rm -rf .playwright-mcp`.
