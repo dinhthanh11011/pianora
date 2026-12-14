@@ -1,6 +1,6 @@
 import { deflateRawSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
-import { importScoreFile, ScoreImportError } from "./index";
+import { importScoreFile, SCORE_FILE_ACCEPT, scoreFileAccept, ScoreImportError } from "./index";
 import { parseMidi } from "./midi";
 import { parseMusicXml } from "./musicxml";
 import { parseXml, textAt } from "./xml";
@@ -213,5 +213,14 @@ describe("importScoreFile", () => {
     expect((await importScoreFile(midi, "a")).score.notes).toHaveLength(1);
     expect((await importScoreFile(enc(PIANO_XML), "b")).score.id).toBe("b");
     await expect(importScoreFile(enc("%PDF-1.7"), "c")).rejects.toMatchObject({ code: "pdf" });
+  });
+});
+
+describe("scoreFileAccept", () => {
+  it("drops the filter on iPhone and iPadOS (desktop UA + touch), keeps it elsewhere", () => {
+    expect(scoreFileAccept({ userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) CriOS/131.0" })).toBe("");
+    expect(scoreFileAccept({ userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)", maxTouchPoints: 5 })).toBe("");
+    expect(scoreFileAccept({ userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)", maxTouchPoints: 0 })).toBe(SCORE_FILE_ACCEPT);
+    expect(scoreFileAccept({ userAgent: "Mozilla/5.0 (Linux; Android 15) Chrome/131.0" })).toBe(SCORE_FILE_ACCEPT);
   });
 });
