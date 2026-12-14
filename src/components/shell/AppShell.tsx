@@ -8,6 +8,7 @@ import { Link, usePathname } from "@/i18n/navigation";
 import { BadgeToast } from "@/components/progress/BadgeToast";
 import { ThemeToggle } from "./ThemeToggle";
 import { LocaleSwitcher } from "./LocaleSwitcher";
+import { PullToRefresh } from "./PullToRefresh";
 
 const NAV = [
   { href: "/", key: "home", icon: House },
@@ -24,6 +25,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex min-h-dvh">
+      <PullToRefresh />
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-primary focus:px-4 focus:py-2 focus:text-on-primary"
