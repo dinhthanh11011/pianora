@@ -6,7 +6,7 @@ import { FileUp, Trash2 } from "lucide-react";
 import clsx from "clsx";
 import type { ScoreSummary } from "@/lib/music-core";
 import { PRACTICE_PIECES, type PracticePiece } from "@/content/curriculum/songs";
-import { importScoreFile, SCORE_FILE_ACCEPT, ScoreImportError } from "@/lib/score-import";
+import { importScoreFile, scoreFileAccept, ScoreImportError } from "@/lib/score-import";
 import {
   deleteImportedPiece, listImportedPieces, saveImportedPiece, type ImportedPieceRecord,
 } from "@/lib/storage/pieceLibrary";
@@ -89,11 +89,15 @@ export function PiecesPanel({ onFinish }: { onFinish?: (summary: ScoreSummary, r
         }}
       >
         <input
-          ref={input} type="file" accept={SCORE_FILE_ACCEPT} className="sr-only" tabIndex={-1} aria-hidden
+          ref={input} type="file" className="sr-only" tabIndex={-1} aria-hidden
           onChange={(e) => void onFile(e.target.files?.[0])}
         />
         <button
-          type="button" disabled={busy} onClick={() => input.current?.click()}
+          type="button" disabled={busy} onClick={() => {
+            if (!input.current) return;
+            input.current.accept = scoreFileAccept(navigator);
+            input.current.click();
+          }}
           className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-surface-2 px-4 font-medium hover:bg-border disabled:opacity-50"
         >
           <FileUp className="size-5" aria-hidden />

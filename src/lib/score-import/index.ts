@@ -7,6 +7,15 @@ export { ScoreImportError, type ImportErrorCode, type ImportedScore } from "./fi
 
 /** File picker filter for supported sheet formats. */
 export const SCORE_FILE_ACCEPT = ".musicxml,.xml,.mxl,.mid,.midi";
+
+/**
+ * `accept` value for the picker. iOS maps extensions to UTIs and greys out .musicxml/.mxl when no
+ * installed app declares them, so iOS gets no filter; importScoreFile sniffs the bytes anyway.
+ */
+export function scoreFileAccept(nav: { userAgent: string; maxTouchPoints?: number }): string {
+  const ios = /iPad|iPhone|iPod/.test(nav.userAgent) || (/Macintosh/.test(nav.userAgent) && (nav.maxTouchPoints ?? 0) > 1);
+  return ios ? "" : SCORE_FILE_ACCEPT;
+}
 export const MAX_SCORE_FILE_BYTES = 10 * 1024 * 1024;
 
 const startsWith = (b: Uint8Array, s: string) => [...s].every((c, i) => b[i] === c.charCodeAt(0));
