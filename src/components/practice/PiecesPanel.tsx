@@ -11,6 +11,7 @@ import {
   deleteImportedPiece, listImportedPieces, saveImportedPiece, type ImportedPieceRecord,
 } from "@/lib/storage/pieceLibrary";
 import { PracticePlayer, type PracticeRun } from "./PracticePlayer";
+import { PIECE_KEY, pieceIndexById } from "./pieceSelection";
 
 const toPiece = (r: ImportedPieceRecord): PracticePiece => ({ score: r.score, title: { vi: r.title, en: r.title }, level: 1 });
 
@@ -24,13 +25,31 @@ export function PiecesPanel({ onFinish }: { onFinish?: (summary: ScoreSummary, r
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<Status>(null);
   const [dragging, setDragging] = useState(false);
+  const [loaded, setLoaded] = useState(false);
   const input = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    listImportedPieces().then(setImported, () => setStatus({ kind: "error", text: t("errors.storage") }));
+    listImportedPieces()
+      .then((list) => {
+        setImported(list);
+        let saved: string | null = null;
+        try {
+          saved = localStorage.getItem(PIECE_KEY);
+        } catch {}
+        setIndex(pieceIndexById([...PRACTICE_PIECES, ...list.map(toPiece)], saved));
+      }, () => setStatus({ kind: "error", text: t("errors.storage") }))
+      .finally(() => setLoaded(true));
   }, [t]);
 
   const pieces = useMemo(() => [...PRACTICE_PIECES, ...imported.map(toPiece)], [imported]);
+
+  // Remember the selection so a reload reopens the same (e.g. imported) piece; skip until restored.
+  useEffect(() => {
+    if (!loaded) return;
+    try {
+      localStorage.setItem(PIECE_KEY, pieces[index]?.score.id ?? "");
+    } catch {}
+  }, [loaded, index, pieces]);
   const current = imported[index - PRACTICE_PIECES.length];
 
   const onFile = async (file: File | undefined) => {
